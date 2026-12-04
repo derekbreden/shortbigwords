@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Generate optimized WebP reader assets (19 panoramic/cover spread views,
-34 trimmed 8.5"x8.5" square single-page views for mobile & solo reading,
-19 thumbnail previews) and a 1200x630 Open Graph social share card from
-the canonical PDFs in docs/downloads/.
+Generate optimized WebP reader assets (panoramic spreads, trimmed 8.5"x8.5"
+square single-page views for mobile/solo reading, and thumbnails) for BOTH:
+  - Book 1 ("It's Getting Dark"): 19 spreads, 34 solo pages, 19 thumbs + 1200x630 OG card
+  - Companion ("How It Was Made"): 23 spreads, 42 solo pages, 23 thumbs
 
 Usage:
-    python3 scripts/build_web_assets.py
+    /opt/homebrew/bin/python3 scripts/build_web_assets.py
 """
 import os
 import shutil
@@ -18,14 +18,26 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(REPO_ROOT, "docs")
 DOWNLOADS = os.path.join(DOCS, "downloads")
 BOOK_FONTS = os.path.join(REPO_ROOT, "book-1", "fonts")
-
-READER_PDF = os.path.join(DOWNLOADS, "Short_Big_Words_Reader_Spreads.pdf")
-LULU_PDF = os.path.join(DOWNLOADS, "Short_Big_Words_Lulu_Interior.pdf")
-
-SPREADS_DIR = os.path.join(DOCS, "assets", "book-1", "spreads")
-PAGES_DIR = os.path.join(DOCS, "assets", "book-1", "pages")
-THUMBS_DIR = os.path.join(DOCS, "assets", "book-1", "thumbs")
 OG_PATH = os.path.join(DOCS, "assets", "og-card.jpg")
+
+BOOKS = [
+    {
+        "slug": "book-1",
+        "reader_pdf": os.path.join(DOWNLOADS, "Short_Big_Words_Reader_Spreads.pdf"),
+        "lulu_pdf": os.path.join(DOWNLOADS, "Short_Big_Words_Lulu_Interior.pdf"),
+        "expected_spreads": 19,
+        "expected_interior": 32,
+        "build_og": True,
+    },
+    {
+        "slug": "making-of",
+        "reader_pdf": os.path.join(DOWNLOADS, "Short_Big_Words_How_It_Was_Made_Reader_Spreads.pdf"),
+        "lulu_pdf": os.path.join(DOWNLOADS, "Short_Big_Words_How_It_Was_Made_Lulu_Interior.pdf"),
+        "expected_spreads": 23,
+        "expected_interior": 40,
+        "build_og": False,
+    },
+]
 
 
 def find_pdftoppm() -> str:
@@ -35,17 +47,21 @@ def find_pdftoppm() -> str:
     raise FileNotFoundError("pdftoppm not found (install poppler)")
 
 
-def build_spreads_and_thumbs(pdftoppm: str, tmpdir: str) -> None:
-    os.makedirs(SPREADS_DIR, exist_ok=True)
-    os.makedirs(THUMBS_DIR, exist_ok=True)
+def build_spreads_and_thumbs(
+    pdftoppm: str, tmpdir: str, reader_pdf: str, out_base: str, expected_spreads: int
+) -> None:
+    spreads_dir = os.path.join(out_base, "spreads")
+    thumbs_dir = os.path.join(out_base, "thumbs")
+    os.makedirs(spreads_dir, exist_ok=True)
+    os.makedirs(thumbs_dir, exist_ok=True)
     prefix = os.path.join(tmpdir, "spread")
-    subprocess.run([pdftoppm, "-png", "-r", "150", READER_PDF, prefix], check=True)
+    subprocess.run([pdftoppm, "-png", "-r", "150", reader_pdf, prefix], check=True)
 
     rendered = sorted(
         f for f in os.listdir(tmpdir) if f.startswith("spread-") and f.endswith(".png")
     )
-    if len(rendered) != 19:
-        raise RuntimeError(f"Expected 19 reader spread pages, got {len(rendered)}")
+    if len(rendered) != expected_spreads:
+        raise RuntimeError(f"Expected {expected_spreads} reader spread pages, got {len(rendered)}")
 
     for idx, fname in enumerate(rendered):
         im = Image.open(os.path.join(tmpdir, fname)).convert("RGB")
@@ -55,41 +71,47 @@ def build_spreads_and_thumbs(pdftoppm: str, tmpdir: str) -> None:
         scale = target_w / w
         target_h = int(round(h * scale))
         resized = im.resize((target_w, target_h), Image.Resampling.LANCZOS)
-        out_spread = os.path.join(SPREADS_DIR, f"s{idx:02d}.webp")
-        resized.save(out_spread, "WEBP", quality=85, method=6)
+        resized.save(os.path.join(spreads_dir, f"s{idx:02d}.webp"), "WEBP", quality=85, method=6)
 
         thumb_h = 120
         thumb_w = int(round(w * (thumb_h / h)))
         thumb = im.resize((thumb_w, thumb_h), Image.Resampling.LANCZOS)
-        out_thumb = os.path.join(THUMBS_DIR, f"t{idx:02d}.webp")
-        thumb.save(out_thumb, "WEBP", quality=80, method=6)
+        thumb.save(os.path.join(thumbs_dir, f"t{idx:02d}.webp"), "WEBP", quality=80, method=6)
 
-    print(f"Built {len(rendered)} spread images + thumbnails.")
+    print(f"[{os.path.basename(out_base)}] Built {len(rendered)} spread images + thumbnails.")
 
 
-def build_single_pages(pdftoppm: str, tmpdir: str) -> None:
-    os.makedirs(PAGES_DIR, exist_ok=True)
+def build_single_pages(
+    pdftoppm: str,
+    tmpdir: str,
+    lulu_pdf: str,
+    out_base: str,
+    expected_spreads: int,
+    expected_interior: int,
+) -> None:
+    pages_dir = os.path.join(out_base, "pages")
+    os.makedirs(pages_dir, exist_ok=True)
 
-    # p00 = Front Cover (already exact 8.5x8.5 trim from spreads render 01)
-    # p33 = Back Cover (already exact 8.5x8.5 trim from spreads render 19)
+    # p00 = Front Cover (spread-01.png), last = Back Cover (spread-{expected_spreads:02d}.png)
     cover_front = Image.open(os.path.join(tmpdir, "spread-01.png")).convert("RGB")
     cover_front.resize((1040, 1040), Image.Resampling.LANCZOS).save(
-        os.path.join(PAGES_DIR, "p00.webp"), "WEBP", quality=85, method=6
+        os.path.join(pages_dir, "p00.webp"), "WEBP", quality=85, method=6
     )
 
-    cover_back = Image.open(os.path.join(tmpdir, "spread-19.png")).convert("RGB")
+    last_spread_png = os.path.join(tmpdir, f"spread-{expected_spreads:02d}.png")
+    cover_back = Image.open(last_spread_png).convert("RGB")
     cover_back.resize((1040, 1040), Image.Resampling.LANCZOS).save(
-        os.path.join(PAGES_DIR, "p33.webp"), "WEBP", quality=85, method=6
+        os.path.join(pages_dir, f"p{expected_interior + 1:02d}.webp"), "WEBP", quality=85, method=6
     )
 
-    # Render all 32 full-bleed Lulu pages (8.75"x8.75") and trim exact 0.125" bleed on all 4 sides
+    # Render all full-bleed Lulu interior pages (8.75"x8.75") and trim exact 0.125" bleed on all 4 sides
     prefix = os.path.join(tmpdir, "lulu")
-    subprocess.run([pdftoppm, "-png", "-r", "150", LULU_PDF, prefix], check=True)
+    subprocess.run([pdftoppm, "-png", "-r", "150", lulu_pdf, prefix], check=True)
     lulu_files = sorted(
         f for f in os.listdir(tmpdir) if f.startswith("lulu-") and f.endswith(".png")
     )
-    if len(lulu_files) != 32:
-        raise RuntimeError(f"Expected 32 Lulu interior pages, got {len(lulu_files)}")
+    if len(lulu_files) != expected_interior:
+        raise RuntimeError(f"Expected {expected_interior} Lulu interior pages, got {len(lulu_files)}")
 
     for page_num, fname in enumerate(lulu_files, start=1):
         im = Image.open(os.path.join(tmpdir, fname)).convert("RGB")
@@ -99,13 +121,12 @@ def build_single_pages(pdftoppm: str, tmpdir: str) -> None:
         trimmed = im.crop((bleed_x, bleed_y, w - bleed_x, h - bleed_y))
         resized = trimmed.resize((1040, 1040), Image.Resampling.LANCZOS)
         resized.save(
-            os.path.join(PAGES_DIR, f"p{page_num:02d}.webp"),
-            "WEBP",
-            quality=85,
-            method=6,
+            os.path.join(pages_dir, f"p{page_num:02d}.webp"), "WEBP", quality=85, method=6
         )
 
-    print("Built 34 trimmed 8.5x8.5 square single-page images (Cover + pp. 1–32 + Back).")
+    print(
+        f"[{os.path.basename(out_base)}] Built {expected_interior + 2} trimmed 8.5x8.5 square single pages."
+    )
 
 
 def build_og_card(tmpdir: str) -> None:
@@ -113,7 +134,6 @@ def build_og_card(tmpdir: str) -> None:
     bg = Image.new("RGB", (W, H), (33, 46, 75))
     draw = ImageDraw.Draw(bg)
 
-    # Subtle vertical twilight gradient
     for y in range(H):
         t = y / (H - 1)
         r = int(28 + t * 18)
@@ -121,7 +141,6 @@ def build_og_card(tmpdir: str) -> None:
         b = int(68 + t * 30)
         draw.line([(0, y), (W, y)], fill=(r, g, b))
 
-    # Subtle warm ambient firefly glow behind cover
     glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     gdraw = ImageDraw.Draw(glow)
     gdraw.ellipse((740, 60, 1180, 500), fill=(242, 193, 78, 26))
@@ -129,7 +148,6 @@ def build_og_card(tmpdir: str) -> None:
     glow = glow.filter(ImageFilter.GaussianBlur(45))
     bg = Image.alpha_composite(bg.convert("RGBA"), glow).convert("RGB")
 
-    # Place crisp Front Cover framed cleanly on right side with soft shadow
     cover = Image.open(os.path.join(tmpdir, "spread-01.png")).convert("RGB")
     book_size = 470
     cover_res = cover.resize((book_size, book_size), Image.Resampling.LANCZOS)
@@ -146,7 +164,6 @@ def build_og_card(tmpdir: str) -> None:
     bg = Image.alpha_composite(bg.convert("RGBA"), shadow).convert("RGB")
     bg.paste(cover_res, (bx, by))
 
-    # Subtle blended edge border on book cover (matches twilight palette)
     draw = ImageDraw.Draw(bg)
     draw.rectangle(
         (bx, by, bx + book_size - 1, by + book_size - 1),
@@ -154,7 +171,6 @@ def build_og_card(tmpdir: str) -> None:
         width=1,
     )
 
-    # Typography on left half
     f_eye = ImageFont.truetype(os.path.join(BOOK_FONTS, "Lexend.ttf"), 18)
     f_title = ImageFont.truetype(os.path.join(BOOK_FONTS, "Literata.ttf"), 58)
     f_sub = ImageFont.truetype(os.path.join(BOOK_FONTS, "Literata-Italic.ttf"), 30)
@@ -191,10 +207,25 @@ def build_og_card(tmpdir: str) -> None:
 
 def main() -> None:
     pdftoppm = find_pdftoppm()
-    with tempfile.TemporaryDirectory(prefix="sbw_web_") as tmpdir:
-        build_spreads_and_thumbs(pdftoppm, tmpdir)
-        build_single_pages(pdftoppm, tmpdir)
-        build_og_card(tmpdir)
+    for spec in BOOKS:
+        if not os.path.exists(spec["reader_pdf"]) or not os.path.exists(spec["lulu_pdf"]):
+            print(f"Skipping {spec['slug']} (PDFs not built yet)")
+            continue
+        out_base = os.path.join(DOCS, "assets", spec["slug"])
+        with tempfile.TemporaryDirectory(prefix=f"sbw_{spec['slug']}_") as tmpdir:
+            build_spreads_and_thumbs(
+                pdftoppm, tmpdir, spec["reader_pdf"], out_base, spec["expected_spreads"]
+            )
+            build_single_pages(
+                pdftoppm,
+                tmpdir,
+                spec["lulu_pdf"],
+                out_base,
+                spec["expected_spreads"],
+                spec["expected_interior"],
+            )
+            if spec["build_og"]:
+                build_og_card(tmpdir)
 
 
 if __name__ == "__main__":

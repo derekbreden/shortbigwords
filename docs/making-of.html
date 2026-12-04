@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How Book 1 Was Made — Short Big Words Companion</title>
+  <meta name="description" content="A 40-page visual behind-the-scenes tour of how Short Big Words: Book 1 (It's Getting Dark) was written, critiqued, illustrated, compiled with open-source libraries, and published.">
+  <meta name="author" content="Derek Bredensteiner">
+  <meta name="theme-color" content="#172540">
+  <link rel="canonical" href="https://shortbigwords.com/making-of.html">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Andika:ital,wght@0,400;0,700;1,400&family=Lexend:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,500;0,7..72,700;1,7..72,400&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#read">Skip straight to the handbook</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="Back to Short Big Words home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 64 64">
+            <circle cx="32" cy="32" r="24" fill="#F2C14E" opacity="0.22"/>
+            <circle cx="32" cy="32" r="14" fill="#F2C14E" opacity="0.40"/>
+            <circle cx="32" cy="32" r="7" fill="#F6D277"/>
+            <ellipse cx="26.5" cy="28" rx="4.2" ry="2.2" transform="rotate(-28 26.5 28)" fill="#FAF6EE" stroke="#232220" stroke-width="1.6"/>
+            <ellipse cx="37.5" cy="28" rx="4.2" ry="2.2" transform="rotate(28 37.5 28)" fill="#FAF6EE" stroke="#232220" stroke-width="1.6"/>
+            <circle cx="32" cy="33" r="3" fill="#232220"/>
+            <circle cx="32" cy="35" r="2.2" fill="#F2C14E"/>
+          </svg>
+        </span>
+        <span class="brand-name">SHORT BIG WORDS</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a href="index.html">&larr; Back to Book 1</a>
+        <a href="#read">Read Companion</a>
+        <a class="nav-cta" href="#download">Download PDFs</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero hero-companion">
+      <div class="hero-fireflies" aria-hidden="true">
+        <span class="ff ff-1"></span>
+        <span class="ff ff-2"></span>
+        <span class="ff ff-4"></span>
+      </div>
+
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">COMPANION ASIDE &middot; BEHIND BOOK 1</p>
+          <h1 class="hero-title">How It Was Made</h1>
+          <p class="hero-subtitle">A Visual Tour Inside <em>It&rsquo;s Getting Dark</em></p>
+          <p class="hero-lead">
+            Not a volume in the children&rsquo;s series&mdash;this 40-page companion handbook opens the hood on Book&nbsp;1 for curious grown-ups: the 13-agent writer&rsquo;s room, real outtakes we threw away, the free open-source libraries underneath, real bugs caught in proofing, and an honest ledger of what the human and the AI each brought.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#read" data-open-book="0">
+              <span>Read Companion Online</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+            <a class="btn btn-secondary" href="downloads/Short_Big_Words_How_It_Was_Made_Reader_Spreads.pdf" download>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Download Free PDF</span>
+            </a>
+          </div>
+
+          <p class="hero-meta">
+            40 pages &middot; Matching 8.5&quot; &times; 8.5&quot; Lulu Press companion twin &middot; Built by the exact same open-source pipeline
+          </p>
+        </div>
+
+        <div class="hero-book-wrap">
+          <button type="button" class="book-object" data-open-book="2" aria-label="Open How It Was Made in the reader">
+            <span class="book-spine" aria-hidden="true"></span>
+            <img src="assets/making-of/spreads/s00.webp" alt="Front cover of How It Was Made, showing Pip with a pencil and Kit with a magnifying glass beneath faint drafting blueprints." width="980" height="980">
+            <span class="book-open-pill" aria-hidden="true">Tour the factory &rarr;</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Companion Reader -->
+    <section id="read" class="reader-section" aria-label="How It Was Made Interactive Reader">
+      <div class="container reader-shell" id="readerShell">
+        <div class="reader-topbar">
+          <div class="reader-title-group">
+            <span class="reader-kicker">COMPANION READER &middot; 40 PAGES</span>
+            <h2 class="reader-heading" id="readerLabel">Front Cover</h2>
+          </div>
+
+          <div class="reader-tools">
+            <div class="mode-switch" role="group" aria-label="Page layout mode">
+              <button type="button" class="mode-btn is-active" id="btnModeSpread" aria-pressed="true">Spreads</button>
+              <button type="button" class="mode-btn" id="btnModeSingle" aria-pressed="false">Single Page</button>
+            </div>
+
+            <button type="button" class="tool-btn" id="btnThumbs" aria-expanded="false" aria-controls="thumbDrawer">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+              <span>All Pages</span>
+            </button>
+
+            <button type="button" class="tool-btn" id="btnFullscreen" aria-label="Toggle fullscreen reading mode">
+              <svg class="icon-expand" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              <svg class="icon-compress" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              <span class="tool-label">Fullscreen</span>
+            </button>
+
+            <a class="tool-btn tool-btn-accent" href="downloads/Short_Big_Words_How_It_Was_Made_Reader_Spreads.pdf" download title="Download Reader Spreads PDF (11.1 MB)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>PDF</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="reader-stage" id="readerStage" tabindex="0" aria-label="Companion book viewer. Use left and right arrow keys or click the sides to turn pages.">
+          <button type="button" class="stage-nav stage-prev" id="btnPrev" aria-label="Previous page">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+
+          <figure class="book-frame is-square" id="bookFrame">
+            <img id="bookImage" src="assets/making-of/spreads/s00.webp" alt="Front cover of How It Was Made" decoding="async">
+            <span class="book-gutter" aria-hidden="true"></span>
+            <div class="click-zone click-zone-prev" id="zonePrev" title="Previous page"></div>
+            <div class="click-zone click-zone-next" id="zoneNext" title="Next page"></div>
+            <figcaption class="sr-only" id="bookCaption" aria-live="polite">Front Cover — Short Big Words: How It Was Made.</figcaption>
+          </figure>
+
+          <button type="button" class="stage-nav stage-next" id="btnNext" aria-label="Next page">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+
+        <div class="reader-bottombar">
+          <div class="bottom-nav-mobile">
+            <button type="button" class="bar-btn" id="btnPrevBar" aria-label="Previous page">&larr; Prev</button>
+            <span class="reader-counter" id="readerCounter">1 / 23</span>
+            <button type="button" class="bar-btn" id="btnNextBar" aria-label="Next page">Next &rarr;</button>
+          </div>
+
+          <div class="scrubber-wrap">
+            <label class="sr-only" for="readerScrubber">Jump to page</label>
+            <input type="range" id="readerScrubber" min="0" max="22" value="0" step="1">
+          </div>
+
+          <p class="reader-hint" id="readerHint">
+            <kbd>&larr;</kbd> <kbd>&rarr;</kbd> turn pages &middot; <kbd>F</kbd> fullscreen
+          </p>
+        </div>
+
+        <div class="thumb-drawer" id="thumbDrawer" hidden>
+          <div class="thumb-strip" id="thumbStrip" role="list" aria-label="All companion book spreads"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Free PDF Downloads (Matching Lulu Twin Specs) -->
+    <section id="download" class="section downloads-section">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow eyebrow-ink">COMPANION PDF &amp; LULU PRINT EDITIONS</p>
+          <h2 class="section-title">Print it right alongside Book 1</h2>
+          <p class="section-sub">
+            Compiled to the exact same <code>8.5&quot; &times; 8.5&quot;</code> square Lulu Press specification as Book&nbsp;1 so both books stack flush on a table or shelf.
+          </p>
+        </div>
+
+        <div class="downloads-grid">
+          <article class="download-card download-card-featured">
+            <span class="download-badge">Recommended for Screens</span>
+            <h3>Reader Spreads Edition</h3>
+            <p class="download-desc">
+              All 19 panoramic facing spreads (<code>17&quot; &times; 8.5&quot;</code>) bookended by the trimmed <code>8.5&quot; &times; 8.5&quot;</code> cover, half-title, colophon, and back cover.
+            </p>
+            <p class="download-specs">23 views &middot; PDF &middot; 11.1 MB</p>
+            <a class="btn btn-primary btn-full" href="downloads/Short_Big_Words_How_It_Was_Made_Reader_Spreads.pdf" download>
+              <span>Download Reader PDF</span>
+            </a>
+          </article>
+
+          <article class="download-card download-card-pair">
+            <div>
+              <span class="download-badge download-badge-subtle">Print on Lulu &middot; 2-File Pair</span>
+              <h3>Lulu Press Hardcover Kit (8.5&quot;&nbsp;&times;&nbsp;8.5&quot;)</h3>
+              <p class="download-desc">
+                To print a matching physical hardcover on <strong>Lulu Press</strong>, download <strong>both</strong> files below and upload them together (Square <code>8.5&quot;&nbsp;&times;&nbsp;8.5&quot;</code>, 40 pages, Hardcover Casewrap, 80# Coated White Premium Color).
+              </p>
+            </div>
+
+            <div class="lulu-pair" role="list" aria-label="Required Lulu Press print files">
+              <div class="lulu-pair-item" role="listitem">
+                <div class="lulu-pair-meta">
+                  <span class="lulu-step" aria-hidden="true">1</span>
+                  <div>
+                    <div class="lulu-pair-title">Interior PDF</div>
+                    <div class="lulu-pair-specs">40 single pages &middot; 8.75&quot;&nbsp;&times;&nbsp;8.75&quot; full bleed &middot; 10.9 MB</div>
+                  </div>
+                </div>
+                <a class="btn btn-outline btn-compact" href="downloads/Short_Big_Words_How_It_Was_Made_Lulu_Interior.pdf" download>
+                  <span>Download Interior</span>
+                </a>
+              </div>
+
+              <div class="lulu-pair-item" role="listitem">
+                <div class="lulu-pair-meta">
+                  <span class="lulu-step" aria-hidden="true">2</span>
+                  <div>
+                    <div class="lulu-pair-title">Hardcover Cover PDF</div>
+                    <div class="lulu-pair-specs">1-page 19&quot;&nbsp;&times;&nbsp;10.25&quot; Casewrap &middot; 0.25&quot; spine &middot; Direct upload</div>
+                  </div>
+                </div>
+                <a class="btn btn-outline btn-compact" href="downloads/Short_Big_Words_How_It_Was_Made_Cover.pdf" download>
+                  <span>Download Cover</span>
+                </a>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="companion-back-bar">
+          <a class="btn btn-outline" href="index.html">&larr; Back to <em>Short Big Words</em> &amp; Book 1</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <p class="footer-mark">SHORT BIG WORDS &middot; BEHIND BOOK 1</p>
+      </div>
+      <p class="footer-credit">
+        Companion handbook by Derek Bredensteiner &middot; Compiled with Gemini 4 Neon &amp; open-source engines
+      </p>
+      <div class="footer-links">
+        <a href="index.html">Short Big Words Home</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="downloads/Short_Big_Words_How_It_Was_Made_Reader_Spreads.pdf" download>Companion PDF</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="https://github.com/derekbreden/shortbigwords" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="making-of-reader.js" defer></script>
+</body>
+</html>

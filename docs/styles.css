@@ -296,8 +296,109 @@ button, input {
 
 /* Tactile Hardcover Book Object */
 .hero-book-wrap {
+  position: relative;
   display: flex;
   justify-content: center;
+  align-items: center;
+}
+
+/* Playful circular "Oh, by the way" studio aside stamp for How Book 1 Was Made */
+.making-aside-circle {
+  position: absolute;
+  right: -18px;
+  bottom: -24px;
+  z-index: 6;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 14px 12px;
+  box-shadow: 0 12px 28px rgba(10, 16, 30, 0.42), 0 0 0 2px rgba(242, 193, 78, 0.72);
+  transform: rotate(-7deg);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.making-aside-circle:hover,
+.making-aside-circle:focus-visible {
+  transform: rotate(-1deg) translateY(-3px) scale(1.04);
+  box-shadow: 0 16px 34px rgba(10, 16, 30, 0.50), 0 0 0 3px var(--gold);
+  outline: none;
+}
+
+.mac-ring {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(47, 93, 140, 0.52);
+  pointer-events: none;
+}
+
+.mac-eyebrow {
+  font-family: var(--font-label);
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--kit);
+  text-transform: uppercase;
+  line-height: 1.2;
+  margin-bottom: 3px;
+}
+
+.mac-title {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.16;
+  color: var(--twilight-deep);
+  margin-bottom: 4px;
+}
+
+.mac-meta {
+  font-family: var(--font-label);
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: var(--pip);
+}
+
+.hero-companion {
+  background: linear-gradient(180deg, #172540 0%, #223354 70%, #293C62 100%);
+}
+
+.companion-back-bar {
+  margin-top: 28px;
+  text-align: center;
+}
+
+.series-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.series-card-links .series-link {
+  margin-top: 0;
+}
+
+.series-aside-link {
+  font-family: var(--font-label);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--kit);
+  text-decoration: none;
+}
+
+.series-aside-link:hover {
+  text-decoration: underline;
 }
 
 .book-object {
@@ -1498,6 +1599,23 @@ button, input {
   }
   .hero-book-wrap {
     order: -1;
+    padding-bottom: 18px;
+  }
+  .making-aside-circle {
+    right: max(8px, calc(50% - 168px));
+    bottom: 2px;
+    width: 96px;
+    height: 96px;
+    padding: 8px 6px;
+  }
+  .mac-eyebrow {
+    font-size: 0.48rem;
+  }
+  .mac-title {
+    font-size: 0.72rem;
+  }
+  .mac-meta {
+    font-size: 0.56rem;
   }
   .book-object {
     width: min(76vw, 310px);

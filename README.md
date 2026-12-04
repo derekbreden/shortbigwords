@@ -29,6 +29,14 @@ Using one visual grammar — **solid bubbles for words said out loud, dashed col
 | **Lulu Press Interior PDF** *(Print Kit 1 of 2)* | [`docs/downloads/Short_Big_Words_Lulu_Interior.pdf`](docs/downloads/Short_Big_Words_Lulu_Interior.pdf) | 32 single pages @ `8.75" × 8.75"` (`0.125"` full bleed all 4 sides, no crop marks) — upload together with the Hardcover Cover PDF on Lulu Press (`8.5" × 8.5"` Square Hardcover Casewrap, 80# Coated White Premium Color). |
 | **Lulu Hardcover Cover PDF** *(Print Kit 2 of 2)* | [`docs/downloads/Short_Big_Words_Cover.pdf`](docs/downloads/Short_Big_Words_Cover.pdf) | 1-page `19.00" × 10.25"` direct-upload Lulu Hardcover Casewrap spread (`0.625"` wrap all 4 sides, `0.25"` spine, barcode zone clear) — upload together with the Interior PDF. |
 
+### Companion Book: *How It Was Made* (Behind Book 1)
+
+A 40-page (`8.5" × 8.5"` matching Lulu twin) visual behind-the-scenes tour of how Book 1 was researched, critiqued, illustrated, typeset with open-source libraries, and published — featured as an aside on [shortbigwords.com/making-of.html](https://shortbigwords.com/making-of.html):
+
+- **Reader Spreads PDF:** [`docs/downloads/Short_Big_Words_How_It_Was_Made_Reader_Spreads.pdf`](docs/downloads/Short_Big_Words_How_It_Was_Made_Reader_Spreads.pdf) *(23 views)*
+- **Lulu Press Interior PDF:** [`docs/downloads/Short_Big_Words_How_It_Was_Made_Lulu_Interior.pdf`](docs/downloads/Short_Big_Words_How_It_Was_Made_Lulu_Interior.pdf) *(40 single pages @ `8.75" × 8.75"` full bleed)*
+- **Lulu Hardcover Cover PDF:** [`docs/downloads/Short_Big_Words_How_It_Was_Made_Cover.pdf`](docs/downloads/Short_Big_Words_How_It_Was_Made_Cover.pdf) *(1-page `19.00" × 10.25"` direct-upload Hardcover Casewrap spread, `0.25"` spine)*
+
 ---
 
 ## Repository Structure
@@ -36,29 +44,36 @@ Using one visual grammar — **solid bubbles for words said out loud, dashed col
 ```text
 shortbigwords/
 ├── book-1/
-│   ├── build_book.py         # Canonical WeasyPrint builder compiling all 3 PDFs
+│   ├── build_book.py         # Canonical WeasyPrint builder compiling Book 1's 3 PDFs
 │   ├── fonts/                # Embedded SIL OFL fonts (Andika, Literata, Lexend)
 │   └── illustrations/        # Model sheet, transparent spot icons, and 19 spread plates
+├── making-of/
+│   ├── build_making_of.py    # Canonical WeasyPrint builder compiling the 40pp companion book
+│   ├── fonts/                # Embedded SIL OFL monospace font (JetBrains Mono)
+│   └── assets/               # Real draft outtakes, proof crops & companion studio art
 ├── scripts/
 │   └── build_web_assets.py   # Renders WebP spreads, trimmed square pages, thumbs & OG card
 └── docs/                     # Static website served via GitHub Pages at shortbigwords.com
     ├── index.html
+    ├── making-of.html
     ├── styles.css
     ├── reader.js
-    ├── downloads/            # Canonical PDFs
+    ├── making-of-reader.js
+    ├── downloads/            # Canonical PDFs for Book 1 and How It Was Made
     └── assets/               # Optimized WebP reader assets & Open Graph card
 ```
 
-## Rebuilding the Book & Web Assets
+## Rebuilding the Books & Web Assets
 
 Requires Python 3, [WeasyPrint](https://weasyprint.org/), Pillow, and `pdftoppm` (Poppler):
 
 ```bash
-# 1. Rebuild all three PDFs into docs/downloads/
-python3 book-1/build_book.py
+# 1. Rebuild Book 1 and the How It Was Made companion PDFs into docs/downloads/
+/opt/homebrew/bin/python3 book-1/build_book.py
+/opt/homebrew/bin/python3 making-of/build_making_of.py
 
 # 2. Regenerate WebP spreads, trimmed single pages, thumbnails, and Open Graph card
-python3 scripts/build_web_assets.py
+/opt/homebrew/bin/python3 scripts/build_web_assets.py
 ```
 
 ---
