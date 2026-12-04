@@ -7,8 +7,8 @@ from a single canonical spread layout into three deliverables in docs/downloads/
                                            + 17"x8.5" panoramic facing spreads (screen reading)
   2. Short_Big_Words_Lulu_Interior.pdf   — 32 single pages @ 8.75"x8.75" (0.125" full bleed
                                            all 4 sides, no crop marks, Lulu Press POD ready)
-  3. Short_Big_Words_Cover.pdf           — 2-page 8.75"x8.75" full-bleed Front & Back Cover
-                                           reference for Lulu Cover Template assembly
+  3. Short_Big_Words_Cover.pdf           — 1-page 19"x10.25" Lulu Press Hardcover Casewrap
+                                           full-wrap cover (0.625" wrap, 0.25" spine, direct upload)
 
 Usage:
     python3 book-1/build_book.py
@@ -1109,33 +1109,157 @@ def build_lulu_interior_pdf(spreads: list[tuple[str, str]]) -> None:
 
 
 def build_cover_pdf() -> None:
-    """Build 2-page 8.75"x8.75" full-bleed Front & Back Cover reference PDF."""
+    """
+    Build official 1-page Lulu Press 8.5"x8.5" 32-page Hardcover Casewrap Cover PDF:
+      - Total document size: 19.00" x 10.25" (1368 x 738 pts)
+      - 0.625" casewrap bleed on all 4 sides, 8.75" x 9.00" Back & Front boards, 0.25" seamless spine
+      - Seamlessly extends cover_front.jpg dusk sky + meadow across top/bottom/right wrap and feathers smoothly across spine into Back Cover twilight-indigo.
+    """
+    import base64
+    import io
+    import math
+    from PIL import Image
+
+    W, H = 3800, 2050  # 19.00" x 10.25" @ 200 DPI
+    # 1. Build Back Cover + Spine twilight-indigo gradient base (#253352 -> #314266 @ 52% -> #2B3958)
+    bg = Image.new("RGB", (W, H))
+    bg_px = bg.load()
+    c0, c1, c2 = (37, 51, 82), (49, 66, 102), (43, 57, 88)
+    mid_y = int(H * 0.52)
+    for y in range(H):
+        if y <= mid_y:
+            t = y / max(1, mid_y)
+            col = tuple(int(round(c0[i] * (1 - t) + c1[i] * t)) for i in range(3))
+        else:
+            t = (y - mid_y) / max(1, H - 1 - mid_y)
+            col = tuple(int(round(c1[i] * (1 - t) + c2[i] * t)) for i in range(3))
+        for x in range(W):
+            bg_px[x, y] = col
+
+    # 2. Build full-height seamless Front Cover column (x = 9.625"->19.00", plus 0.625" left feather across spine)
+    raw = Image.open(os.path.join(ILLUS, "cover_front.jpg")).convert("RGB")
+    front_sq = raw.resize((1750, 1750), Image.Resampling.LANCZOS)  # 8.75" x 8.75"
+
+    # Assemble tall front strip (1750 x 2050): extend top sky & bottom meadow cleanly with smooth solid fills + soft feather (zero streak lines!)
+    front_tall = Image.new("RGB", (1750, H))
+    front_tall.paste(front_sq, (0, 150))
+    # Sample clean median sky & meadow colors from top/bottom strips
+    top_col = (42, 66, 104)
+    bot_col = (55, 64, 79)
+    front_tall.paste(Image.new("RGB", (1750, 150), top_col), (0, 0))
+    front_tall.paste(Image.new("RGB", (1750, 150), bot_col), (0, 1900))
+    ft_px = front_tall.load()
+    # Soft 28px vertical feather at top & bottom borders so transition is invisible
+    for dy in range(28):
+        t = 0.5 - 0.5 * math.cos(math.pi * (dy / 27.0))
+        yt = 150 + dy
+        yb = 1899 - dy
+        for x in range(1750):
+            rt, gt, bt = ft_px[x, yt]
+            ft_px[x, yt] = (
+                int(round(top_col[0] * (1 - t) + rt * t)),
+                int(round(top_col[1] * (1 - t) + gt * t)),
+                int(round(top_col[2] * (1 - t) + bt * t)),
+            )
+            rb, gb, bb = ft_px[x, yb]
+            ft_px[x, yb] = (
+                int(round(bot_col[0] * (1 - t) + rb * t)),
+                int(round(bot_col[1] * (1 - t) + gb * t)),
+                int(round(bot_col[2] * (1 - t) + bb * t)),
+            )
+
+    # Paste main front board (x = 1925..3675) and mirror rightmost 125px cleanly into right wrap (3675..3800)
+    bg.paste(front_tall, (1925, 0))
+    right_wrap = front_tall.crop((1750 - 125, 0, 1750, H)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    bg.paste(right_wrap, (3675, 0))
+
+    # Feather left edge seamlessly across spine (x = 1765..1925) into Back Cover twilight-indigo
+    feather_w = 160
+    left_mirror = front_tall.crop((0, 0, feather_w, H)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    lm_px = left_mirror.load()
+    for dx in range(feather_w):
+        # Smooth cosine blend: 0.0 at x=1765 (pure back cover) -> 1.0 at x=1925 (front hinge)
+        t = 0.5 - 0.5 * math.cos(math.pi * (dx / float(feather_w - 1)))
+        x = 1925 - feather_w + dx
+        for y in range(H):
+            r0, g0, b0 = bg_px[x, y]
+            r1, g1, b1 = lm_px[dx, y]
+            bg_px[x, y] = (
+                int(round(r0 * (1 - t) + r1 * t)),
+                int(round(g0 * (1 - t) + g1 * t)),
+                int(round(b0 * (1 - t) + b1 * t)),
+            )
+
+    buf = io.BytesIO()
+    bg.save(buf, format="JPEG", quality=93, subsampling=0)
+    wrap_uri = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
     doc = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Short Big Words: It's Getting Dark — Cover Reference</title>
+<title>Short Big Words: It's Getting Dark — Lulu Press Hardcover Casewrap Cover (19x10.25)</title>
 <style>
 {shared_css()}
-  @page {{ size: 8.75in 8.75in; margin: 0; }}
-  .cov-page {{
+  @page {{ size: 19in 10.25in; margin: 0; }}
+  .lulu-casewrap {{
     position: relative;
+    width: 19in;
+    height: 10.25in;
+    overflow: hidden;
+    background: #253352;
+  }}
+  .cw-bg {{
+    position: absolute;
+    inset: 0;
+    width: 19in;
+    height: 10.25in;
+    display: block;
+  }}
+  .cw-back {{
+    position: absolute;
+    left: 0.625in;
+    top: 0.75in;
     width: 8.75in;
     height: 8.75in;
-    overflow: hidden;
-    page-break-after: always;
   }}
-  .cov-page:last-child {{ page-break-after: auto; }}
+  .cw-back .back-cover-bg {{
+    background: transparent;
+  }}
+  /* Keep series mark cleanly above Lulu's bottom-right barcode safe zone (y = 7.74"–9.00") */
+  .cw-back .back-series-mark {{
+    top: 6.38in;
+    bottom: auto;
+  }}
+  .cw-front {{
+    position: absolute;
+    left: 9.625in;
+    top: 0.75in;
+    width: 8.75in;
+    height: 8.75in;
+  }}
 </style>
 </head>
 <body>
-  <section class="cov-page">{build_front_cover_inner()}</section>
-  <section class="cov-page">{build_back_cover_inner()}</section>
+  <section class="lulu-casewrap">
+    <img class="cw-bg" src="{wrap_uri}"/>
+    <div class="cw-back">{build_back_cover_inner()}</div>
+    <div class="cw-front">
+      <div class="single-canvas">
+        <div class="cover-header">
+          <div class="cover-eyebrow">SHORT BIG WORDS</div>
+          <h1 class="cover-title">It&rsquo;s Getting Dark</h1>
+          <div class="cover-rule"></div>
+          <div class="cover-author">Derek Bredensteiner</div>
+        </div>
+      </div>
+    </div>
+  </section>
 </body>
 </html>"""
 
     HTML(string=doc, base_url=ROOT).write_pdf(COVER_PDF)
-    print(f"Wrote {COVER_PDF} ({os.path.getsize(COVER_PDF) / (1024*1024):.2f} MB)")
+    print(f"Wrote {COVER_PDF} ({os.path.getsize(COVER_PDF) / (1024*1024):.2f} MB) — 1-page 19x10.25in Lulu Hardcover Casewrap")
 
 
 def main():

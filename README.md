@@ -26,8 +26,8 @@ Using one visual grammar — **solid bubbles for words said out loud, dashed col
 | Edition | File | Details |
 |---|---|---|
 | **Reader Spreads PDF** | [`docs/downloads/Short_Big_Words_Reader_Spreads.pdf`](docs/downloads/Short_Big_Words_Reader_Spreads.pdf) | 19 pages — `8.5" × 8.5"` covers/half-title/colophon + 15 panoramic `17" × 8.5"` spreads for screen & tablet reading. |
-| **Print-Ready Interior PDF** | [`docs/downloads/Short_Big_Words_Lulu_Interior.pdf`](docs/downloads/Short_Big_Words_Lulu_Interior.pdf) | 32 single pages @ `8.75" × 8.75"` (`0.125"` full bleed all 4 sides, no crop marks) ready for Lulu Press (`8.5" × 8.5"` hardcover or paperback, 80# Coated White Premium Color). |
-| **Full-Bleed Cover PDF** | [`docs/downloads/Short_Big_Words_Cover.pdf`](docs/downloads/Short_Big_Words_Cover.pdf) | 2 single pages @ `8.75" × 8.75"` full bleed (Front & Back cover artwork for Lulu's Cover Template Generator; spine color `#253352`). |
+| **Lulu Press Interior PDF** *(Print Kit 1 of 2)* | [`docs/downloads/Short_Big_Words_Lulu_Interior.pdf`](docs/downloads/Short_Big_Words_Lulu_Interior.pdf) | 32 single pages @ `8.75" × 8.75"` (`0.125"` full bleed all 4 sides, no crop marks) — upload together with the Hardcover Cover PDF on Lulu Press (`8.5" × 8.5"` Square Hardcover Casewrap, 80# Coated White Premium Color). |
+| **Lulu Hardcover Cover PDF** *(Print Kit 2 of 2)* | [`docs/downloads/Short_Big_Words_Cover.pdf`](docs/downloads/Short_Big_Words_Cover.pdf) | 1-page `19.00" × 10.25"` direct-upload Lulu Hardcover Casewrap spread (`0.625"` wrap all 4 sides, `0.25"` spine, barcode zone clear) — upload together with the Interior PDF. |
 
 ---
 

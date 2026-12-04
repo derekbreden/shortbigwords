@@ -1155,19 +1155,96 @@ button, input {
 
 .downloads-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 24px;
   margin-bottom: 44px;
 }
 
 .download-card {
   display: flex;
   flex-direction: column;
-  padding: 28px 24px;
+  padding: 28px 26px;
   border-radius: var(--radius-lg);
   background: var(--paper-card);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-soft);
+}
+
+.download-card-pair {
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.lulu-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lulu-pair-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 15px;
+  border-radius: var(--radius-sm);
+  background: var(--paper-warm);
+  border: 1px solid var(--border);
+}
+
+.lulu-pair-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lulu-step {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--twilight);
+  color: var(--paper);
+  font-family: var(--font-label);
+  font-size: 0.74rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lulu-pair-title {
+  font-family: var(--font-label);
+  font-weight: 600;
+  font-size: 0.90rem;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.lulu-pair-specs {
+  font-family: var(--font-label);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.btn-compact {
+  flex: 0 0 auto;
+  padding: 8px 15px;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 580px) {
+  .lulu-pair-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .btn-compact {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 .download-card-featured {
@@ -1177,6 +1254,7 @@ button, input {
 }
 
 .download-badge {
+  display: inline-block;
   align-self: flex-start;
   margin-bottom: 14px;
   padding: 4px 11px;
