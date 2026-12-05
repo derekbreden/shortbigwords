@@ -1,0 +1,6 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "~/Developer/harness/memory/projects/shortbigwords/MEMORY.md"
+  ]
+}
