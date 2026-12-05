@@ -4,17 +4,17 @@
 const SHOP_CATALOG = {
   "book-1": {
     inStock: false,
-    paymentLink: "",
+    paymentLink: "https://buy.stripe.com/00wdRa5Zw09A3KsfRCbV600",
     cta: "Buy Hardcover — $28",
   },
   "making-of": {
     inStock: false,
-    paymentLink: "",
+    paymentLink: "https://buy.stripe.com/14A8wQ4VsbSi0yg6h2bV601",
     cta: "Buy Hardcover — $28",
   },
   "pair": {
     inStock: false,
-    paymentLink: "",
+    paymentLink: "https://buy.stripe.com/28E4gA5Zw8G6a8QeNybV602",
     cta: "Buy Matched Pair — $48",
   },
 };
