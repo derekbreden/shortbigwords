@@ -1751,6 +1751,43 @@ button, input {
   color: var(--ink-muted);
 }
 
+.policy-box {
+  margin-top: 28px;
+  padding: 28px 30px;
+  border-radius: var(--radius-lg);
+  background: var(--paper-warm);
+  border: 1px solid var(--border);
+  scroll-margin-top: 84px;
+}
+
+.policy-head h3 {
+  margin: 0 0 18px;
+  font-family: var(--font-display);
+  font-size: 1.24rem;
+  color: var(--ink);
+}
+
+.policy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.policy-grid h4 {
+  margin: 0 0 6px;
+  font-family: var(--font-label);
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.policy-grid p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.62;
+  color: var(--ink-muted);
+}
+
 /* ===== Footer ===== */
 .site-footer {
   background: var(--twilight-deep);
@@ -1825,6 +1862,7 @@ button, input {
   .pillars-grid,
   .downloads-grid,
   .buy-grid,
+  .policy-grid,
   .readaloud-tips {
     grid-template-columns: 1fr;
   }
@@ -1897,7 +1935,8 @@ button, input {
   .seed-box {
     padding: 24px 18px 20px;
   }
-  .readaloud-box {
+  .readaloud-box,
+  .policy-box {
     padding: 24px 20px;
   }
 }
