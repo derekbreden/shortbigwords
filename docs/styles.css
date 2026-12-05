@@ -1674,6 +1674,22 @@ button, input {
   text-transform: uppercase;
 }
 
+.buy-status-pill.is-in-stock {
+  background: rgba(45, 114, 79, 0.14);
+  color: #1F5B3C;
+}
+
+.btn-buy {
+  background: var(--twilight-deep);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.btn-buy:hover {
+  background: var(--twilight);
+  color: var(--paper);
+}
+
 .buy-save-pill {
   display: inline-block;
   padding: 3px 10px;

@@ -485,19 +485,19 @@
       </div>
     </section>
 
-    <!-- Buy from the Author (Disabled / Out of Stock) -->
+    <!-- Buy from the Author -->
     <section id="buy" class="section buy-section" aria-label="Buy hardcover copies from the author">
       <div class="container">
         <div class="section-header">
           <p class="eyebrow eyebrow-ink">BUY FROM THE AUTHOR</p>
           <h2 class="section-title">Order hardcover copies directly</h2>
           <p class="section-sub">
-            Small-batch <code>8.5"&nbsp;&times;&nbsp;8.5"</code> Hardcover Casewrap editions printed on 80-lb Coated White Premium Color paper and shipped in rigid stay-flat mailers. Currently out of stock&mdash;direct orders opening soon. Want a copy sooner? Use the <a class="inline-link" href="#download">free Lulu Print Kit above</a>.
+            Small-batch <code>8.5"&nbsp;&times;&nbsp;8.5"</code> Hardcover Casewrap editions printed on 80-lb Coated White Premium Color paper and shipped in rigid stay-flat mailers. <span data-buy-status-copy>Currently out of stock&mdash;direct orders opening soon. Want a copy sooner?</span> Use the <a class="inline-link" href="#download">free Lulu Print Kit above</a>.
           </p>
         </div>
 
         <div class="buy-grid">
-          <article class="buy-card">
+          <article class="buy-card" data-sku="book-1">
             <div class="buy-cover-stage" aria-hidden="true">
               <div class="buy-cover-book">
                 <img src="assets/book-1/spreads/s00.webp" alt="" loading="lazy" width="144" height="144">
@@ -521,13 +521,13 @@
                 <span class="buy-price">$28</span>
                 <span class="buy-ship">+ $6 flat U.S. shipping</span>
               </div>
-              <button type="button" class="btn btn-disabled btn-full" disabled aria-disabled="true">
+              <button type="button" class="btn btn-disabled btn-full" data-buy-cta disabled aria-disabled="true">
                 Out of Stock
               </button>
             </div>
           </article>
 
-          <article class="buy-card">
+          <article class="buy-card" data-sku="making-of">
             <div class="buy-cover-stage" aria-hidden="true">
               <div class="buy-cover-book">
                 <img src="assets/making-of/spreads/s00.webp" alt="" loading="lazy" width="144" height="144">
@@ -551,13 +551,13 @@
                 <span class="buy-price">$28</span>
                 <span class="buy-ship">+ $6 flat U.S. shipping</span>
               </div>
-              <button type="button" class="btn btn-disabled btn-full" disabled aria-disabled="true">
+              <button type="button" class="btn btn-disabled btn-full" data-buy-cta disabled aria-disabled="true">
                 Out of Stock
               </button>
             </div>
           </article>
 
-          <article class="buy-card buy-card-bundle">
+          <article class="buy-card buy-card-bundle" data-sku="pair">
             <div class="buy-cover-stage buy-cover-stage-pair" aria-hidden="true">
               <div class="buy-cover-book buy-cover-front">
                 <img src="assets/book-1/spreads/s00.webp" alt="" loading="lazy" width="116" height="116">
@@ -587,7 +587,7 @@
                 <span class="buy-compare" aria-label="Regular combined price 56 dollars">$56</span>
                 <span class="buy-ship">+ $6 flat U.S. shipping</span>
               </div>
-              <button type="button" class="btn btn-disabled btn-full" disabled aria-disabled="true">
+              <button type="button" class="btn btn-disabled btn-full" data-buy-cta disabled aria-disabled="true">
                 Out of Stock
               </button>
             </div>
@@ -595,7 +595,7 @@
         </div>
 
         <p class="buy-footnote">
-          Direct orders opening soon &middot; Tracked USPS Media Mail (U.S. only) &middot; Free online reader and Lulu Press print kits remain available anytime.
+          <span data-buy-footnote-lead>Direct orders opening soon</span> &middot; Tracked USPS Media Mail (U.S. only) &middot; Free online reader and Lulu Press print kits remain available anytime.
         </p>
 
         <div id="policies" class="policy-box" aria-label="Shipping, refunds, and contact policies">
@@ -660,5 +660,6 @@
   </footer>
 
   <script src="reader.js" defer></script>
+  <script src="shop.js" defer></script>
 </body>
 </html>
