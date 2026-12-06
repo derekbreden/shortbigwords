@@ -135,14 +135,28 @@ def slice_take_phrases(take_name: str, specs: list[dict]) -> dict[str, dict]:
             continue
         end_i = float(words[specs[i]["we"]]["end"])
         start_next = float(words[specs[i + 1]["ws"]]["start"])
-        true_end_samp = find_post_word_silence(audio, end_i, start_next)
-        true_end_t = true_end_samp / SR
-        if specs[i + 1].get("keep_breath") and (start_next - true_end_t) > 0.12:
-            cut = find_quiet_cut(audio, true_end_t + 0.015, min(true_end_t + 0.22, start_next - 0.03), prefer="left")
+        # Guard against Whisper attaching leading silence onto the next word (zero-gap bug):
+        # if gap < 80ms, search forward across the next word's span for the true silence valley!
+        if start_next - end_i < 0.08:
+            search_hi = min(len(audio) / SR - 0.05, float(words[specs[i + 1]["ws"]]["end"]) - 0.04)
+            cut = find_quiet_cut(audio, end_i, max(end_i + 0.04, search_hi), prefer="mid")
         else:
-            t_lo = min(true_end_t + 0.02, start_next - 0.02)
-            t_hi = max(t_lo + 0.01, start_next - 0.025)
-            cut = find_quiet_cut(audio, t_lo, t_hi, prefer="mid") if t_hi > t_lo + 0.015 else true_end_samp
+            true_end_samp = find_post_word_silence(audio, end_i, start_next)
+            true_end_t = true_end_samp / SR
+            if specs[i + 1].get("keep_breath") and (start_next - true_end_t) > 0.12:
+                cut = find_quiet_cut(audio, true_end_t + 0.015, min(true_end_t + 0.22, start_next - 0.03), prefer="left")
+            else:
+                t_lo = min(true_end_t + 0.02, start_next - 0.02)
+                t_hi = max(t_lo + 0.01, start_next - 0.025)
+                cut = find_quiet_cut(audio, t_lo, t_hi, prefer="mid") if t_hi > t_lo + 0.015 else true_end_samp
+        # Hard guard: never allow a hot cut inside a spoken word (> -48 dBFS RMS)!
+        if not specs[i].get("_skip") and not specs[i + 1].get("_skip"):
+            c_win = audio[max(0, cut - int(0.020 * SR)):min(n, cut + int(0.020 * SR))]
+            c_rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(c_win ** 2)) + 1e-12))
+            assert c_rms_db <= -48.0, (
+                f"Hot cut detected in {take_name} between {specs[i]['id']} and {specs[i+1]['id']} "
+                f"at {cut/SR:.3f}s (RMS={c_rms_db:.1f} dB)"
+            )
         cuts.append(cut)
     last_end = specs[-1].get("end_sec")
     cuts.append(min(n, int(round((last_end if last_end is not None else (float(words[specs[-1]["we"]]["end"]) + 0.55)) * SR))))
@@ -275,7 +289,7 @@ def main():
     # =========================================================================
     a1 = slice_take_phrases("act1_t1", [
         {"id": "_warmup1",        "ws": 0,  "we": 4,  "_skip": True},
-        {"id": "p01_title",       "ws": 5,  "we": 7,  "speaker": "narrator", "canon": "It's Getting Dark."},
+        {"id": "p01_title",       "ws": 5,  "we": 7,  "speaker": "narrator", "canon": "It's Getting Dark.", "cut_after_sec": 3.18},
         {"id": "p01_author",      "ws": 8,  "we": 10, "speaker": "narrator", "canon": "By Derek Bredensteiner."},
         {"id": "p01_dedication",  "ws": 11, "we": 16, "speaker": "narrator", "canon": "For Elliott — who asks good questions.", "keep_breath": True},
         {"id": "_skip_outloud",   "ws": 17, "we": 23, "_skip": True},
@@ -385,7 +399,7 @@ def main():
             "items": [
                 ("p01_title",      0.95),
                 ("p01_author",     1.05),
-                ("p01_dedication", 1.45),
+                ("p01_dedication", 1.7853),
             ],
             "post": 0.0,
         },
