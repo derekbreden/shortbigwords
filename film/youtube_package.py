@@ -64,10 +64,11 @@ VIDEO_META: dict[str, Any] = {
     "url": "https://youtu.be/3zezsMhZOpg",
     "language": "English (United States)",
     "category": "Education",
-    "made_for_kids": False,
+    "made_for_kids": True,
     "made_for_kids_note": (
-        "Set to 'No, it's not made for kids' so parents and educators keep comments, "
-        "playlists, and miniplayer enabled (toggle to COPPA mode in Studio if desired)."
+        "Set per-video to 'Yes, it's made for kids' for COPPA/YouTube compliance on "
+        "animated picture-book read-alouds (keep per-video rather than channel-wide "
+        "so adult behind-the-scenes videos can remain 'Not made for kids')."
     ),
     "tags": [
         "short big words",
