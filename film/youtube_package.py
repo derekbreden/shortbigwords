@@ -61,7 +61,7 @@ CHANNEL_META: dict[str, Any] = {
 VIDEO_META: dict[str, Any] = {
     "slug": "short-big-words-its-getting-dark",
     "title": "Short Big Words: It's Getting Dark (Book 1 — Animated Picture Book)",
-    "url": "https://youtu.be/nDWbBxuzvOA",
+    "url": "https://youtu.be/3zezsMhZOpg",
     "language": "English (United States)",
     "category": "Education",
     "made_for_kids": False,

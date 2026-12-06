@@ -41,7 +41,7 @@ A 40-page (`8.5" × 8.5"` matching Lulu twin) visual behind-the-scenes tour of h
 
 Watch the 1080p living-stills narrated read-aloud of Book 1 on [@shortbigwords](https://www.youtube.com/@shortbigwords):
 
-- **Video:** [Short Big Words: It's Getting Dark (Book 1 — Animated Picture Book)](https://youtu.be/nDWbBxuzvOA)
+- **Video:** [Short Big Words: It's Getting Dark (Book 1 — Animated Picture Book)](https://youtu.be/3zezsMhZOpg)
 - **Pipeline documentation:** [`film/README.md`](film/README.md)
 
 ---

@@ -3,7 +3,7 @@
 Reproducible 1080p living-stills narrated picture-book film pipeline translating Derek's read-aloud pacing, warm parent-to-child asides, and visual pointing gestures into a 30 fps Weston Woods–inspired adaptation of Book 1.
 
 - **YouTube Channel:** [@shortbigwords](https://www.youtube.com/@shortbigwords) (`UCusdxKUUBk616ylo7UF5w6w`)
-- **Book 1 Film:** [Short Big Words: It's Getting Dark (Book 1 — Animated Picture Book)](https://youtu.be/nDWbBxuzvOA)
+- **Book 1 Film:** [Short Big Words: It's Getting Dark (Book 1 — Animated Picture Book)](https://youtu.be/3zezsMhZOpg)
 
 ## Architecture
 
