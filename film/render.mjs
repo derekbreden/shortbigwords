@@ -3,13 +3,14 @@
  * Deterministic 1920x1080 Chromium + Puppeteer + FFmpeg renderer for
  * "Short Big Words: It's Getting Dark".
  *
- * Modes:
- *   node film/render.mjs --stills              Capture 28 keyframe proofs + margin check + thumbnail
- *   node film/render.mjs --render [--workers 3] [--fresh] [--shots s02_catch,s12_fireflies]
- *   node film/render.mjs --serve               Local live preview server (?play or ?t=42.5)
+ * Modes (Modal cloud rendering by default; pass --local to run Chrome locally):
+ *   node film/render.mjs --stills [--local]   Capture 29 keyframe proofs + margin check + thumbnail
+ *   node film/render.mjs --render [--local] [--workers 3] [--fresh] [--shots s02_catch,s12_fireflies]
+ *   node film/render.mjs --serve              Local live preview server (?play or ?t=42.5)
  */
 import fs from 'node:fs/promises';
 import fss from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -24,13 +25,33 @@ const OUT = path.join(HERE, 'out');
 const AUDIO = path.join(OUT, 'audio');
 const PUPPETEER_PKG = '/Users/derekbredensteiner/Developer/homesodamachine/tools/render/package.json';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-
-const require = createRequire(PUPPETEER_PKG);
-const { default: puppeteer } = await import(require.resolve('puppeteer'));
+const MODAL_PY = process.env.SBW_MODAL_PYTHON || path.join(os.homedir(), '.local/share/hsm/modal-venv/bin/python');
 
 const args = process.argv.slice(2);
 const has = (s) => args.includes(s);
 const arg = (s, d) => { const i = args.indexOf(s); return i >= 0 ? args[i + 1] : d; };
+
+// Default --stills and --render to Modal cloud unless --local or SBW_RENDER_BACKEND=local is set.
+if (!has('--serve') && !has('--local') && process.env.SBW_RENDER_BACKEND !== 'local') {
+  if (!fss.existsSync(MODAL_PY)) {
+    throw new Error(`Modal Python venv not found at ${MODAL_PY} (pass --local to render on this Mac)`);
+  }
+  const modalScript = path.join(HERE, 'modal_render.py');
+  if (has('--stills')) {
+    execFileSync(MODAL_PY, [modalScript, 'stills'], { stdio: 'inherit' });
+  }
+  if (has('--render')) {
+    const cmd = [modalScript, 'render'];
+    if (has('--fresh')) cmd.push('--fresh');
+    const shots = arg('--shots', '');
+    if (shots) cmd.push('--shots', shots);
+    execFileSync(MODAL_PY, cmd, { stdio: 'inherit' });
+  }
+  process.exit(0);
+}
+
+const require = createRequire(PUPPETEER_PKG);
+const { default: puppeteer } = await import(require.resolve('puppeteer'));
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',

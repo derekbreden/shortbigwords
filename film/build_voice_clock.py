@@ -401,8 +401,8 @@ def main():
         },
         {
             "id": "s12_fireflies", "title": "Spread 12 — Firefly Wonder Climax",
-            "trans_in": {"type": "twilight_dissolve", "dur": 0.90},
-            "pre": 0.75,  # Let meadow open before "Fireflies!"
+            "trans_in": {"type": "twilight_dissolve", "dur": 0.62},
+            "pre": 0.90,  # Let twilight dissolve complete cleanly before "Fireflies!"
             "items": [
                 ("p12_fireflies", 1.85),
                 ("p12_good_in",   1.75),
@@ -449,7 +449,7 @@ def main():
         },
         {
             "id": "s16b_backcover", "title": "Back Cover — Five-Word Constellation",
-            "trans_in": {"type": "twilight_dissolve", "dur": 0.90},
+            "trans_in": {"type": "twilight_dissolve", "dur": 0.65},
             "pre": 7.40, "items": [], "post": 0.0,
         },
     ]
@@ -482,6 +482,9 @@ def main():
                 }
                 for w in c["rel_words"]
             ]
+            # Visual bubble onset tracks first actual spoken word (ignoring pre-speech breaths/chuckles!)
+            first_word_t = abs_words[0]["start"] if abs_words else spoken_start
+            vis_start = min(spoken_end - 0.08, max(spoken_start, first_word_t))
             p_entry = {
                 "id": pid,
                 "scene": sc["id"],
@@ -490,6 +493,7 @@ def main():
                 "clip_start": round(clip_start, 4),
                 "clip_end": round(clip_end, 4),
                 "start": round(spoken_start, 4),
+                "vis_start": round(vis_start, 4),
                 "end": round(spoken_end, 4),
                 "words": abs_words,
             }
@@ -573,20 +577,22 @@ def main():
                 core_word_times[cw] = {"start": w["start"], "end": w["end"]}
                 break
 
+    yes_words = phrases_out["p15_yes"]["words"]
+    yes_word_t = yes_words[-1]["start"] if yes_words else (phrases_out["p15_yes"]["vis_start"] + 0.95)
     hero_cues = {
         "badoink_beats": [
             round(badoink_w[0]["start"], 4),
             round(badoink_w[2]["start"], 4) if len(badoink_w) >= 3 else round(badoink_w[0]["start"] + 0.85, 4),
             round(badoink_w[4]["start"], 4) if len(badoink_w) >= 5 else round(badoink_w[0]["start"] + 1.65, 4),
         ],
-        "sp04_right_reveal": round(phrases_out["p04_wait"]["start"] - 0.55, 4),
-        "sp08_pop_sfx": round(phrases_out["p08_pop"]["start"] - 0.16, 4),
-        "sp10_pop_sfx": round(phrases_out["p10_pop"]["start"] - 0.16, 4),
-        "sp11_firefly_spark": round(phrases_out["p11_ohlook"]["start"] - 0.08, 4),
+        "sp04_right_reveal": round(phrases_out["p04_wait"]["vis_start"] - 0.55, 4),
+        "sp08_pop_sfx": round(phrases_out["p08_pop"]["vis_start"] - 0.025, 4),
+        "sp10_pop_sfx": round(phrases_out["p10_pop"]["vis_start"] - 0.025, 4),
+        "sp11_firefly_spark": round(phrases_out["p11_ohlook"]["vis_start"] - 0.08, 4),
         "sp13_core_words": core_word_times,
-        "sp14_breeze_start": round(phrases_out["p14_chilly"]["start"] - 0.45, 4),
+        "sp14_breeze_start": round(phrases_out["p14_chilly"]["vis_start"] - 0.45, 4),
         "sp14_kit_blink": round(phrases_out["p14_chilly"]["end"] + 1.75, 4),
-        "sp15_cloud_merge": round(phrases_out["p15_yes"]["start"] + 0.15, 4),
+        "sp15_cloud_merge": round(yes_word_t - 0.52, 4),
     }
 
     timing = {

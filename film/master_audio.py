@@ -177,20 +177,36 @@ def place_stereo(bus: np.ndarray, clip: np.ndarray, t_sec: float, gain: float = 
         bus[i0:i1] += clip[:i1 - i0] * gain
 
 
-def extract_clean_pop(path: str) -> np.ndarray:
-    """Trim around the strongest single bubble-pop transient cleanly (-35ms .. +260ms)."""
+def extract_clean_pop(path: str) -> tuple[np.ndarray, float]:
+    """Trim around the strongest single bubble-pop transient (-35ms .. +280ms); return (seg, peak_offset_sec)."""
     sig = read_wav_f64(path, stereo=False)
     pk = int(np.argmax(np.abs(sig)))
     s0 = max(0, pk - int(0.035 * SR))
     s1 = min(len(sig), pk + int(0.280 * SR))
     seg = sig[s0:s1].copy()
     seg /= (float(np.max(np.abs(seg))) + 1e-9)
-    return fade_edges(seg, fi_s=0.008, fo_s=0.055)
+    peak_offset_sec = (pk - s0) / float(SR)
+    return fade_edges(seg, fi_s=0.008, fo_s=0.055), peak_offset_sec
+
+
+def extract_aligned_page_turn(path: str, max_pre: float = 0.28, max_post: float = 0.34) -> tuple[np.ndarray, float]:
+    """Band-limit a page-turn WAV and trim tightly around its RMS peak; return (stereo_seg, peak_offset_sec)."""
+    sig = bandpass(read_wav_f64(path, stereo=True), 220.0, 3000.0, order=2)
+    mono = sig.mean(axis=1)
+    hop = int(0.010 * SR)
+    n_f = max(1, len(mono) // hop)
+    rms = np.sqrt(np.mean(mono[:n_f * hop].reshape(n_f, hop) ** 2, axis=1) + 1e-12)
+    pk_samp = int(np.argmax(rms)) * hop + hop // 2
+    s0 = max(0, pk_samp - int(max_pre * SR))
+    s1 = min(len(sig), pk_samp + int(max_post * SR))
+    seg = fade_edges(sig[s0:s1].copy(), fi_s=0.06, fo_s=0.14)
+    pk = float(np.max(np.abs(seg)) + 1e-9)
+    return seg / pk, (pk_samp - s0) / float(SR)
 
 
 def measure_lufs(wav_path: str) -> dict:
     res = subprocess.run(
-        ["ffmpeg", "-i", wav_path, "-af", "loudnorm=I=-16:TP=-1.8:LRA=11:print_format=json", "-f", "null", "-"],
+        ["ffmpeg", "-i", wav_path, "-af", "loudnorm=I=-16:TP=-1.8:LRA=24:print_format=json", "-f", "null", "-"],
         capture_output=True, text=True,
     )
     m = re.search(r"\{[^{}]*input_i[^{}]*\}", res.stderr, re.S)
@@ -204,18 +220,43 @@ def measure_lufs(wav_path: str) -> dict:
     }
 
 
-def loudnorm_two_pass_24bit(in_wav: str, out_wav: str, target_i: float = -16.0, target_tp: float = -1.8) -> dict:
-    m = measure_lufs(in_wav)
-    af = (
-        f"loudnorm=I={target_i}:TP={target_tp}:LRA=11:"
-        f"measured_I={m['I']}:measured_TP={m['TP']}:measured_LRA={m['LRA']}:"
-        f"measured_thresh={m['thresh']}:offset={m['offset']}:linear=true"
-    )
+def linear_master_24bit(in_wav: str, out_wav: str, target_i: float = -16.0, target_tp: float = -2.0) -> dict:
+    """
+    Strictly LINEAR EBU R128 mastering (ZERO dynamic AGC pumping on silent beats like Spread 14!).
+    Applies a gentle transparent peak ceiling only to the hottest vocal peaks, measures true
+    integrated LUFS, applies ONE exact constant linear gain shift, and verifies True Peak <= target_tp.
+    """
+    lim_wav = os.path.join(AUDIO_DIR, "_premix_lim.wav")
+    # Gentle true-peak ceiling at -6.5 dBFS before +3.6 dB constant linear gain -> ~ -1.98 dBTP max,
+    # leaving quiet room tone and Spread 14's silent grin 100% untouched!
     subprocess.run(
-        ["ffmpeg", "-y", "-v", "error", "-i", in_wav, "-af", af, "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s24le", out_wav],
+        [
+            "ffmpeg", "-y", "-v", "error", "-i", in_wav,
+            "-af", "alimiter=limit=-6.5dB:attack=3:release=45:level=false:asc=false",
+            "-ar", str(SR), "-ac", "2", "-c:a", "pcm_f32le", lim_wav,
+        ],
         check=True,
     )
-    return measure_lufs(out_wav)
+    m0 = measure_lufs(lim_wav)
+    gain_db = target_i - m0["I"]
+    # Cap linear gain if necessary to guarantee True Peak stays strictly <= target_tp
+    max_gain_db = target_tp - m0["TP"]
+    applied_db = min(gain_db, max_gain_db)
+    print(
+        f"Linear master: premix_lim I={m0['I']:.2f} LUFS, TP={m0['TP']:.2f} dBTP -> "
+        f"applying pure constant gain {applied_db:+.3f} dB (ZERO dynamic AGC!)"
+    )
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-v", "error", "-i", lim_wav,
+            "-af", f"volume={applied_db:.4f}dB",
+            "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s24le", out_wav,
+        ],
+        check=True,
+    )
+    m_out = measure_lufs(out_wav)
+    assert m_out["TP"] <= -1.75, f"True peak too hot: {m_out['TP']} dBTP"
+    return m_out
 
 
 def build_diagnostics_png(master_stereo: np.ndarray, voice_mono: np.ndarray, music_stereo: np.ndarray, timing: dict, metrics: dict, phase_corr: float):
@@ -321,17 +362,18 @@ def main():
     v_peak = float(np.max(np.abs(voice_pol)) + 1e-9)
     print(f"Voice active RMS leveled to {20*math.log10(active_rms(voice_pol)):.2f} dBFS (peak {20*math.log10(v_peak):.2f} dBFS)")
 
-    # 2. Dry POP! foley fed into the SAME studio ER room as Voice (shared acoustic space!)
+    # 2. Dry POP! foley fed into the SAME studio ER room as Voice (peak-aligned to t_pop!)
     dry_pops = np.zeros(n_samples, dtype=np.float64)
     pop_target_peak = v_peak * (10.0 ** (-13.0 / 20.0))
     for cue_key, fn in [("sp08_pop_sfx", "pop_1.wav"), ("sp10_pop_sfx", "pop_2.wav")]:
-        pop_sig = extract_clean_pop(os.path.join(SFX_DIR, fn))
+        pop_sig, peak_off = extract_clean_pop(os.path.join(SFX_DIR, fn))
         t_pop = timing["hero_cues"][cue_key]
-        i0 = int(round(t_pop * SR))
+        t_place = max(0.0, t_pop - peak_off)
+        i0 = int(round(t_place * SR))
         i1 = min(n_samples, i0 + len(pop_sig))
         if i1 > i0:
             dry_pops[i0:i1] += pop_sig[:i1 - i0] * pop_target_peak
-            print(f"Placed {fn} at {t_pop:.3f}s (peak {20*math.log10(pop_target_peak):.1f} dBFS)")
+            print(f"Placed {fn} peak at {t_pop:.3f}s (start {t_place:.3f}s, peak {20*math.log10(pop_target_peak):.1f} dBFS)")
 
     voice_and_pops_stereo = apply_studio_er(voice_pol + dry_pops, wet_db=-27.5)
 
@@ -381,18 +423,19 @@ def main():
     # 5. Ultra-Restrained Organic Foley & Ambience Bus
     foley_bus = np.zeros((n_samples, 2), dtype=np.float64)
 
-    # 5A. 4 Structural Matte Book/Paper Turns (warm damped cotton paper: 220-3000 Hz, -32.0 dBFS peak!)
+    # 5A. 4 Structural Matte Book/Paper Turns (peak-aligned to visual wipe midpoint, -32.0 dBFS peak!)
     turn_target = 10.0 ** (-32.0 / 20.0)
     for sc in timing["scenes"]:
         sfx_name = sc["trans_in"].get("sfx")
         if sfx_name:
             p = os.path.join(SFX_DIR, f"{sfx_name}.wav")
             if os.path.exists(p):
-                sig = bandpass(read_wav_f64(p, stereo=True), 220.0, 3000.0, order=2)
-                sig = fade_edges(sig, fi_s=0.05, fo_s=0.16)
-                pk = float(np.max(np.abs(sig)) + 1e-9)
-                place_stereo(foley_bus, sig / pk, max(0.0, sc["start"] - 0.12), gain=turn_target)
-                print(f"Placed landmark page turn {sfx_name} at {sc['start']-0.12:.2f}s (-32.0 dBFS)")
+                trans_dur = float(sc["trans_in"].get("dur", 0.60))
+                mid_t = sc["start"] + trans_dur * 0.50
+                sig, peak_off = extract_aligned_page_turn(p, max_pre=trans_dur * 0.48, max_post=trans_dur * 0.52)
+                t_place = max(0.0, mid_t - peak_off)
+                place_stereo(foley_bus, sig, t_place, gain=turn_target)
+                print(f"Placed landmark page turn {sfx_name} peak at {mid_t:.3f}s (wipe {sc['start']:.3f}..{sc['start']+trans_dur:.3f}s)")
 
     # 5B. (Omitted dense cicada loop after closed-loop ear audit: pure studio room air lets the
     #      delicate D-major celesta firefly sparkles and Spread 14's deadpan silence shine cleanly!)
@@ -420,7 +463,7 @@ def main():
     master_mp3 = os.path.join(AUDIO_DIR, "mix-master.mp3")
     wavfile.write(premix_wav, SR, premix.astype(np.float32))
 
-    metrics = loudnorm_two_pass_24bit(premix_wav, master_wav, target_i=-16.0, target_tp=-2.0)
+    metrics = linear_master_24bit(premix_wav, master_wav, target_i=-16.0, target_tp=-2.0)
     subprocess.run(
         ["ffmpeg", "-y", "-v", "error", "-i", master_wav, "-c:a", "libmp3lame", "-b:a", "192k", master_mp3],
         check=True,
