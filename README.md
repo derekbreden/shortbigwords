@@ -1,6 +1,6 @@
 # Short Big Words
 
-**Read Book 1 online or download the free PDF at [shortbigwords.com](https://shortbigwords.com).**
+**Read Book 1 online or download the free PDF at [shortbigwords.com](https://shortbigwords.com), or watch the narrated animated film on YouTube at [@shortbigwords](https://www.youtube.com/@shortbigwords).**
 
 *Short Big Words* is a series of minimalist picture books for young minds about the small, everyday words that quietly shape how we think and understand one another. Inspired by Chase Roberts's *Computer Engineering for Babies*, each book simplifies the interface without watering down the concept — zero parent-guide sidebars, zero vocabulary flashcards, and zero moralizing endings.
 
@@ -37,6 +37,13 @@ A 40-page (`8.5" × 8.5"` matching Lulu twin) visual behind-the-scenes tour of h
 - **Lulu Press Interior PDF:** [`docs/downloads/Short_Big_Words_How_It_Was_Made_Lulu_Interior.pdf`](docs/downloads/Short_Big_Words_How_It_Was_Made_Lulu_Interior.pdf) *(40 single pages @ `8.75" × 8.75"` full bleed)*
 - **Lulu Hardcover Cover PDF:** [`docs/downloads/Short_Big_Words_How_It_Was_Made_Cover.pdf`](docs/downloads/Short_Big_Words_How_It_Was_Made_Cover.pdf) *(1-page `19.00" × 10.25"` direct-upload Hardcover Casewrap spread, `0.25"` spine)*
 
+### Animated Picture Book Film (YouTube)
+
+Watch the 1080p living-stills narrated read-aloud of Book 1 on [@shortbigwords](https://www.youtube.com/@shortbigwords):
+
+- **Video:** [Short Big Words: It's Getting Dark (Book 1 — Animated Picture Book)](https://youtu.be/nDWbBxuzvOA)
+- **Pipeline documentation:** [`film/README.md`](film/README.md)
+
 ---
 
 ## Repository Structure
@@ -51,6 +58,19 @@ shortbigwords/
 │   ├── build_making_of.py    # Canonical WeasyPrint builder compiling the 40pp companion book
 │   ├── fonts/                # Embedded SIL OFL monospace font (JetBrains Mono)
 │   └── assets/               # Real draft outtakes, proof crops & companion studio art
+├── film/
+│   ├── build_film.py         # One-command orchestrator (layers -> audio -> audit -> render -> YouTube)
+│   ├── prep_layers.py        # Icon separation, 16:9 plates, cutouts, and blink sprites
+│   ├── record_voice.py       # ElevenLabs eleven_v4 whole-script single takes + Modal GPU Whisper
+│   ├── build_voice_clock.py  # Audio-first timeline, hot-cut gate, and .srt/.vtt captions
+│   ├── audit_voice_consistency.py  # Character ear reels, room-tilt, and embedding consistency gate
+│   ├── generate_sfx.py       # Organic foley generation
+│   ├── generate_music.py     # Unified D-major acoustic score generation
+│   ├── master_audio.py       # Broadcast voice EQ, shared room, linear -16 LUFS mastering
+│   ├── modal_render.py       # Parallel 20-container Modal cloud 1080p bt709 renderer
+│   ├── render.mjs            # Modal-default / local Chrome renderer + live --serve preview
+│   ├── stage.html / stage.js # Deterministic 1920x1080 living-stills animation stage
+│   └── youtube_package.py    # Channel avatar/banner, validated chapters, metadata & upload bundle
 ├── scripts/
 │   └── build_web_assets.py   # Renders WebP spreads, trimmed square pages, thumbs & OG card
 └── docs/                     # Static website served via GitHub Pages at shortbigwords.com
@@ -63,9 +83,9 @@ shortbigwords/
     └── assets/               # Optimized WebP reader assets & Open Graph card
 ```
 
-## Rebuilding the Books & Web Assets
+## Rebuilding the Books, Web Assets & Film
 
-Requires Python 3, [WeasyPrint](https://weasyprint.org/), Pillow, and `pdftoppm` (Poppler):
+Requires Python 3, [WeasyPrint](https://weasyprint.org/), Pillow, and `pdftoppm` (Poppler) for the books/website; see [`film/README.md`](film/README.md) for the film & YouTube tooling:
 
 ```bash
 # 1. Rebuild Book 1 and the How It Was Made companion PDFs into docs/downloads/
@@ -74,6 +94,9 @@ Requires Python 3, [WeasyPrint](https://weasyprint.org/), Pillow, and `pdftoppm`
 
 # 2. Regenerate WebP spreads, trimmed single pages, thumbnails, and Open Graph card
 /opt/homebrew/bin/python3 scripts/build_web_assets.py
+
+# 3. Rebuild the 1080p film (Modal cloud) and YouTube branding/metadata package
+video-python film/build_film.py
 ```
 
 ---

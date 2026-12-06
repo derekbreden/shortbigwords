@@ -9,9 +9,9 @@ encodes every segment directly to broadcast bt709 H.264 High@L4.1 with identical
 in ~1 second — keeping heavy Chromium/x264 work completely off the local Mac.
 
 Usage:
-  ~/.local/share/hsm/modal-venv/bin/python film/modal_render.py deploy
-  ~/.local/share/hsm/modal-venv/bin/python film/modal_render.py stills
-  ~/.local/share/hsm/modal-venv/bin/python film/modal_render.py render [--fresh] [--shots s03_dark,s11_gate0]
+  modal-python film/modal_render.py deploy
+  modal-python film/modal_render.py stills
+  modal-python film/modal_render.py render [--fresh] [--shots s03_dark,s11_gate0]
 """
 from __future__ import annotations
 

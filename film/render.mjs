@@ -23,9 +23,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
 const OUT = path.join(HERE, 'out');
 const AUDIO = path.join(OUT, 'audio');
-const PUPPETEER_PKG = '/Users/derekbredensteiner/Developer/homesodamachine/tools/render/package.json';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const MODAL_PY = process.env.SBW_MODAL_PYTHON || path.join(os.homedir(), '.local/share/hsm/modal-venv/bin/python');
+const MODAL_PY = [
+  process.env.SBW_MODAL_PYTHON,
+  path.join(os.homedir(), '.local/bin/modal-python'),
+  path.join(os.homedir(), '.local/share/harness/modal-venv/bin/python'),
+  path.join(os.homedir(), '.local/share/hsm/modal-venv/bin/python'),
+].find((p) => p && fss.existsSync(p)) || path.join(os.homedir(), '.local/bin/modal-python');
 
 const args = process.argv.slice(2);
 const has = (s) => args.includes(s);
@@ -34,7 +38,7 @@ const arg = (s, d) => { const i = args.indexOf(s); return i >= 0 ? args[i + 1] :
 // Default --stills and --render to Modal cloud unless --local or SBW_RENDER_BACKEND=local is set.
 if (!has('--serve') && !has('--local') && process.env.SBW_RENDER_BACKEND !== 'local') {
   if (!fss.existsSync(MODAL_PY)) {
-    throw new Error(`Modal Python venv not found at ${MODAL_PY} (pass --local to render on this Mac)`);
+    throw new Error(`Modal Python runtime not found at ${MODAL_PY} (pass --local to render on this Mac)`);
   }
   const modalScript = path.join(HERE, 'modal_render.py');
   if (has('--stills')) {
@@ -50,6 +54,15 @@ if (!has('--serve') && !has('--local') && process.env.SBW_RENDER_BACKEND !== 'lo
   process.exit(0);
 }
 
+const PUPPETEER_PKG = [
+  process.env.SBW_PUPPETEER_PKG,
+  path.join(HERE, 'package.json'),
+  path.join(REPO, 'package.json'),
+  path.join(os.homedir(), 'Developer/homesodamachine/tools/render/package.json'),
+].find((p) => p && fss.existsSync(p));
+if (!PUPPETEER_PKG) {
+  throw new Error('Local --local render requires puppeteer (install locally or set SBW_PUPPETEER_PKG)');
+}
 const require = createRequire(PUPPETEER_PKG);
 const { default: puppeteer } = await import(require.resolve('puppeteer'));
 
