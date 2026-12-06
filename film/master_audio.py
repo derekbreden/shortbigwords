@@ -88,7 +88,49 @@ def fade_edges(arr: np.ndarray, fi_s: float = 0.02, fo_s: float = 0.04) -> np.nd
     return out
 
 
-def polish_voice(mono_voice: np.ndarray) -> np.ndarray:
+def polish_speaker_stem(sig: np.ndarray, spk: str) -> np.ndarray:
+    """Tailored broadcast voice polish per cast role before summing into the shared studio room."""
+    in_p = os.path.join(AUDIO_DIR, f"_v_raw_{spk}.wav")
+    out_p = os.path.join(AUDIO_DIR, f"_v_pol_{spk}.wav")
+    wavfile.write(in_p, SR, np.clip(sig, -0.999, 0.999).astype(np.float32))
+    if spk == "narrator":
+        # Roger: warm resonant baritone polish
+        af = (
+            "highpass=f=75:poles=2,"
+            "equalizer=f=165:t=q:w=0.9:g=1.0,"
+            "equalizer=f=340:t=q:w=1.4:g=-1.2,"
+            "equalizer=f=5200:t=q:w=1.0:g=0.9,"
+            "equalizer=f=7300:t=q:w=2.4:g=-1.6,"
+            "acompressor=threshold=-20dB:ratio=2.0:attack=12:release=140:makeup=1.2"
+        )
+    else:
+        # Pip & Kit: warm, silky child-voice polish (gentle body warmth, tame 3.2 kHz harshness, soft de-ess)
+        af = (
+            "highpass=f=110:poles=2,"
+            "equalizer=f=240:t=q:w=1.0:g=1.2,"
+            "equalizer=f=3200:t=q:w=1.6:g=-1.5,"
+            "equalizer=f=6800:t=q:w=2.2:g=-1.8,"
+            "acompressor=threshold=-20dB:ratio=2.0:attack=10:release=120:makeup=1.0"
+        )
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-i", in_p, "-af", af, "-ac", "1", "-ar", str(SR), "-c:a", "pcm_f32le", out_p],
+        check=True,
+    )
+    return read_wav_f64(out_p, stereo=False)
+
+
+def polish_voice(mono_voice: np.ndarray, n_samples: int) -> np.ndarray:
+    """Polish per-speaker dry stems individually if available, then sum into one unified voice bus."""
+    stem_paths = {spk: os.path.join(AUDIO_DIR, f"voice_{spk}.wav") for spk in ("narrator", "pip", "kit")}
+    if all(os.path.exists(p) for p in stem_paths.values()):
+        summed = np.zeros(n_samples, dtype=np.float64)
+        for spk, p in stem_paths.items():
+            raw = read_wav_f64(p, stereo=False)
+            raw = np.pad(raw, (0, n_samples - len(raw))) if len(raw) < n_samples else raw[:n_samples]
+            summed += polish_speaker_stem(raw, spk)
+        out_p = os.path.join(AUDIO_DIR, "_v_pol.wav")
+        wavfile.write(out_p, SR, np.clip(summed, -0.999, 0.999).astype(np.float32))
+        return summed
     in_p = os.path.join(AUDIO_DIR, "_v_raw.wav")
     out_p = os.path.join(AUDIO_DIR, "_v_pol.wav")
     wavfile.write(in_p, SR, np.clip(mono_voice, -0.999, 0.999).astype(np.float32))
@@ -349,17 +391,20 @@ def main():
     dur = timing["duration"]
     n_samples = int(round(dur * SR))
 
-    # 1. Voice Bus (broadcast polish + level anchor to -18.5 dBFS active RMS)
+    # 1. Voice Bus (per-speaker broadcast polish + level anchor to -19.5 dBFS active RMS w/ safe headroom)
     voice_raw = read_wav_f64(os.path.join(AUDIO_DIR, "voice_assembled.wav"), stereo=False)
     if len(voice_raw) < n_samples:
         voice_raw = np.pad(voice_raw, (0, n_samples - len(voice_raw)))
     else:
         voice_raw = voice_raw[:n_samples]
-    voice_pol = polish_voice(voice_raw)
+    voice_pol = polish_voice(voice_raw, n_samples)
     v_rms = active_rms(voice_pol)
-    target_v_rms = 10.0 ** (-18.5 / 20.0)
+    target_v_rms = 10.0 ** (-19.5 / 20.0)
     voice_pol *= target_v_rms / (v_rms + 1e-12)
     v_peak = float(np.max(np.abs(voice_pol)) + 1e-9)
+    if v_peak > 10.0 ** (-2.0 / 20.0):
+        voice_pol *= (10.0 ** (-2.0 / 20.0)) / v_peak
+        v_peak = float(np.max(np.abs(voice_pol)) + 1e-9)
     print(f"Voice active RMS leveled to {20*math.log10(active_rms(voice_pol)):.2f} dBFS (peak {20*math.log10(v_peak):.2f} dBFS)")
 
     # 2. Dry POP! foley fed into the SAME studio ER room as Voice (peak-aligned to t_pop!)
