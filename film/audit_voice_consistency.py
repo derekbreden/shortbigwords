@@ -39,11 +39,11 @@ os.makedirs(AUDIT_DIR, exist_ok=True)
 # Deliberately hushed/SFX/whispered phrases allowed to sit softer than normal dialogue
 EXPRESSIVE_SOFT_IDS = {"p02_badoink", "p08_pop", "p10_pop", "p08_phew", "p11_ohlook", "p14_chilly"}
 
-# Expected F0 tracking bands per character
+# Expected F0 tracking bands per character (Narrator < older-kid Pip < younger-kid Kit)
 F0_BANDS = {
     "narrator": (75.0, 220.0),
-    "pip":      (155.0, 440.0),
-    "kit":      (145.0, 400.0),
+    "pip":      (135.0, 380.0),
+    "kit":      (170.0, 440.0),
 }
 
 
@@ -221,6 +221,20 @@ def evaluate_phrases(records: list[dict]) -> dict:
     for r in records:
         by_spk.setdefault(r["speaker"], []).append(r)
 
+    # Apply standard Cepstral Mean Normalization (subtract shared studio-room mean
+    # across conversational phrases) so speaker cosine similarity tracks vocal tract
+    # identity rather than shared room/EQ tilt.
+    all_conv_embs = [
+        np.array(r["embedding"])
+        for r in records
+        if r["embedding"] is not None and r["id"] not in EXPRESSIVE_SOFT_IDS
+    ]
+    global_mean = np.mean(all_conv_embs, axis=0) if len(all_conv_embs) >= 6 else np.zeros(42)
+
+    def _cmn(raw_emb) -> np.ndarray:
+        v = np.array(raw_emb) - global_mean
+        return v / (np.linalg.norm(v) + 1e-12)
+
     baselines = {}
     centroids = {}
     for spk, items in by_spk.items():
@@ -229,7 +243,7 @@ def evaluate_phrases(records: list[dict]) -> dict:
         rms_vals = [x["active_rms_db"] for x in conv if x["active_rms_db"] > -60]
         f0_vals = [x["f0_med"] for x in conv if x["f0_med"] > 0]
         cent_vals = [x["centroid_hz"] for x in conv if x["centroid_hz"] > 0]
-        embs = [np.array(x["embedding"]) for x in conv if x["embedding"] is not None]
+        embs = [_cmn(x["embedding"]) for x in conv if x["embedding"] is not None]
         centroid = np.mean(embs, axis=0) if embs else None
         if centroid is not None:
             centroid = centroid / (np.linalg.norm(centroid) + 1e-12)
@@ -268,7 +282,7 @@ def evaluate_phrases(records: list[dict]) -> dict:
         sim_other_max = 0.0
         closest_other = ""
         if r["embedding"] is not None and spk in centroids:
-            v = np.array(r["embedding"])
+            v = _cmn(r["embedding"])
             sim_own = cosine(v, centroids[spk])
             for o_spk, o_c in centroids.items():
                 if o_spk != spk:
@@ -307,13 +321,13 @@ def evaluate_phrases(records: list[dict]) -> dict:
                 status = "WARN" if status == "PASS" else status
                 reasons.append(f"room_shift(lo={low_dev:+.1f},mid={mid_dev:+.1f}dB)")
             if r["embedding"] is not None:
-                if margin < 0.03 and r["dur"] >= 0.55:
+                if margin < 0.05 and r["dur"] >= 0.55:
                     status = "FAIL"
                     reasons.append(f"voice_bleed_vs_{closest_other}(m={margin:+.3f})")
-                elif sim_own < 0.72 and r["dur"] >= 0.65:
+                elif sim_own < 0.25 and r["dur"] >= 0.65:
                     status = "FAIL"
                     reasons.append(f"low_id_sim({sim_own:.3f})")
-                elif sim_own < 0.80 and r["dur"] >= 0.65:
+                elif sim_own < 0.42 and r["dur"] >= 0.65:
                     status = "WARN" if status == "PASS" else status
                     reasons.append(f"id_drift({sim_own:.3f})")
 
@@ -340,8 +354,41 @@ def evaluate_phrases(records: list[dict]) -> dict:
 
     # Strip raw embeddings from JSON output for cleanliness
     clean_records = [{k: v for k, v in r.items() if k != "embedding"} for r in records]
+
+    # 3-Tier Age / Pitch Ladder Gate: Narrator (adult) < Pip (older kid, Blue) < Kit (younger kid, Red)
+    age_ladder = {"checked": False, "passed": True, "detail": ""}
+    if all(s in baselines for s in ("narrator", "pip", "kit")):
+        f_nar = baselines["narrator"]["median_f0_hz"]
+        f_pip = baselines["pip"]["median_f0_hz"]
+        f_kit = baselines["kit"]["median_f0_hz"]
+        ok = (f_nar < f_pip) and (f_pip < f_kit)
+        age_ladder = {
+            "checked": True,
+            "passed": ok,
+            "narrator_f0_hz": f_nar,
+            "pip_f0_hz": f_pip,
+            "kit_f0_hz": f_kit,
+            "detail": f"narrator({f_nar:.1f}Hz) < pip({f_pip:.1f}Hz) < kit({f_kit:.1f}Hz)",
+        }
+        if not ok:
+            flags_summary["FAIL"] += 1
+    elif all(s in baselines for s in ("pip", "kit")):
+        f_pip = baselines["pip"]["median_f0_hz"]
+        f_kit = baselines["kit"]["median_f0_hz"]
+        ok = f_pip < f_kit
+        age_ladder = {
+            "checked": True,
+            "passed": ok,
+            "pip_f0_hz": f_pip,
+            "kit_f0_hz": f_kit,
+            "detail": f"pip({f_pip:.1f}Hz) < kit({f_kit:.1f}Hz)",
+        }
+        if not ok:
+            flags_summary["FAIL"] += 1
+
     return {
         "summary": flags_summary,
+        "age_ladder": age_ladder,
         "baselines": baselines,
         "inter_speaker_cosine": sep_matrix,
         "phrases": clean_records,
@@ -456,6 +503,9 @@ def audit_assembled(wav_name: str = "_v_pol.wav"):
 
     print(f"\n=== VOICE CONSISTENCY AUDIT ({os.path.basename(wav_p)}) ===")
     print("Summary:", report["summary"])
+    al = report.get("age_ladder", {})
+    if al.get("checked"):
+        print(f"Age/Pitch Ladder: {'PASS' if al['passed'] else 'FAIL'} — {al['detail']}")
     print("\nSpeaker Baselines:")
     for spk, b in report["baselines"].items():
         tk = ",".join(b.get("takes_used", [])) or "?"
@@ -478,6 +528,8 @@ def audit_assembled(wav_name: str = "_v_pol.wav"):
     print(f"\nSaved report -> {out_json}")
     for spk, info in report["reels"].items():
         print(f"Saved ear reel -> {info['mp3']} ({info['dur']}s, {info['count']} lines)")
+    if report["summary"]["FAIL"] > 0:
+        raise SystemExit(f"Voice consistency audit FAILED ({report['summary']['FAIL']} fail(s))")
 
 
 def main():

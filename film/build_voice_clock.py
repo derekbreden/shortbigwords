@@ -7,8 +7,8 @@ Slices all 50 canonical phrases from strictly TWO unbroken ElevenLabs eleven_v4
 single-take recordings so every character stays in ONE consistent studio room
 and microphone distance from start to finish:
   - `narrator_t1` : All 16 Narrator (Roger) lines in one continuous take.
-  - `dialogue_t1` : All 34 Pip (Emma) + Kit (Teddy) lines in one continuous
-                    multi-voice /v1/text-to-dialogue take.
+  - `dialogue_t1` : All 34 Pip (older-kid Blue, Teddy Twinkle) + Kit (younger-kid Red, Emma)
+                    lines in one continuous multi-voice /v1/text-to-dialogue take.
 
 Uses Whisper word spans + dual-threshold acoustic silence-valley guards plus a
 hard <= -48 dBFS RMS cut-point assertion on every boundary (ZERO split words,
@@ -36,7 +36,7 @@ TAKES_DIR = os.path.join(AUDIO_DIR, "takes_single")
 os.makedirs(AUDIO_DIR, exist_ok=True)
 
 NARRATOR_TAKE = "narrator_t1"
-DIALOGUE_TAKE = "dialogue_t1"
+DIALOGUE_TAKE = "dialogue_t2"
 
 # Expressive soft / whisper / SFX target offsets relative to conversational anchor (-21.5 dBFS)
 SOFT_TARGET_OFFSETS_DB = {
@@ -67,7 +67,11 @@ def load_take(name: str) -> tuple[np.ndarray, list[dict], dict]:
 
 
 def find_post_word_silence(audio: np.ndarray, end_i: float, start_next: float) -> int:
-    """Walk forward from end_i until 12 ms RMS falls below -44 dB rel local peak (protects /s/ /f/ /t/ /p/ tails)."""
+    """
+    Walk forward past end_i (and past any delayed final-plosive /t/ /k/ /p/
+    release burst up to +240ms that is followed by clean silence before
+    start_next) until 12 ms RMS falls below -44 dB rel local peak.
+    """
     i_s = max(0, int((end_i - 0.18) * SR))
     i_e = min(len(audio), int((start_next + 0.04) * SR))
     loc_peak = float(np.max(np.abs(audio[i_s:i_e])) + 1e-9)
@@ -75,13 +79,44 @@ def find_post_word_silence(audio: np.ndarray, end_i: float, start_next: float) -
     win = int(0.012 * SR)
     step = int(0.003 * SR)
     p = max(0, int(end_i * SR))
-    limit = min(len(audio) - win, int((start_next - 0.020) * SR))
+    limit = min(len(audio) - win, int((start_next - 0.025) * SR))
+
+    first_quiet = None
     while p < limit:
         rms = float(np.sqrt(np.mean(audio[p:p + win] ** 2) + 1e-12))
         if rms < thresh:
-            return p + win // 2
+            first_quiet = p + win // 2
+            break
         p += step
-    return max(int(end_i * SR), limit)
+    if first_quiet is None:
+        return max(int(end_i * SR), limit)
+
+    # Guard against final voiceless stops ("Wait.", "Dark.") where a 60-180ms
+    # closure gap precedes an audible /t/ or /k/ release burst: if a brief burst
+    # appears within 240ms of end_i AND there is a <= -48 dBFS silence valley
+    # between burst_end and start_next, advance past the release burst so the
+    # final consonant stays attached to the word instead of leaking onto the next turn.
+    plosive_hi = min(limit, int((end_i + 0.26) * SR))
+    burst_end = None
+    q = first_quiet
+    while q < plosive_hi:
+        rms = float(np.sqrt(np.mean(audio[q:q + win] ** 2) + 1e-12))
+        if rms >= thresh:
+            burst_end = q + win
+        q += step
+    if burst_end is not None and burst_end < limit - int(0.030 * SR):
+        # Find minimum 12ms RMS valley between burst_end and limit (distinguishes
+        # a discrete stop release + silence from a next-turn onset glued to start_next).
+        min_post_rms = 1.0
+        r = burst_end + int(0.008 * SR)
+        while r < limit:
+            v = float(np.sqrt(np.mean(audio[r:r + win] ** 2) + 1e-12))
+            if v < min_post_rms:
+                min_post_rms = v
+            r += step
+        if min_post_rms < 10.0 ** (-48.0 / 20.0):
+            return burst_end + int(0.020 * SR)
+    return first_quiet
 
 
 def find_quiet_cut(audio: np.ndarray, t_low: float, t_high: float, prefer: str = "mid") -> int:
@@ -292,6 +327,211 @@ def format_vtt_ts(t: float) -> str:
     return format_srt_ts(t).replace(",", ".")
 
 
+# Canonical display captions + breath preferences for the 34 dialogue phrases
+DIALOGUE_CANON = {
+    "p02_catch":     ("Catch!", False),
+    "p03_dark":      ("It's getting dark.", False),
+    "p04_wait":      ("Wait.", False),
+    "p04_whysay":    ("Why did you say that?", False),
+    "p05_whyask":    ("Why do you ask?", False),
+    "p05_clarify":   ("To clarify.", False),
+    "p05_whyclar":   ("Why clarify?", False),
+    "p05_assume":    ("I don't assume to know.", False),
+    "p06_whatdont":  ("What don't you know?", False),
+    "p06_intend":    ("What you intend.", False),
+    "p06_whatdo":    ("What do I intend?", False),
+    "p06_asking":    ("That's what I'm asking!", True),
+    "p07_help":      ("Help me clarify.", False),
+    "p07_inside":    ("Did you intend to imply it's time to go inside?", False),
+    "p08_no":        ("No! We don't have to go in yet.", False),
+    "p08_phew":      ("Phew!", True),
+    "p08_wait":      ("...Wait.", False),
+    "p09_flash":     ("Did you intend to imply we need a flashlight?", False),
+    "p10_no":        ("No! I can still see it fine.", False),
+    "p10_anything":  ("Wait... did you intend to imply anything at all?", True),
+    "p11_no":        ("No! I didn't intend to imply.", True),
+    "p11_saw":       ("I just said what I saw.", False),
+    "p11_ohlook":    ("Oh—look!", True),
+    "p12_fireflies": ("Fireflies!", False),
+    "p12_good_in":   ("Good thing you didn't go inside.", False),
+    "p12_good_ass":  ("Good thing I didn't assume.", False),
+    "p13_whyask":    ("Why do you ask?", False),
+    "p13_clarify":   ("I ask to clarify", False),
+    "p13_seed_rest": ("because I don't assume to know if you intend to imply.", False),
+    "p14_chilly":    ("Brrr... it's getting chilly.", True),
+    "p15_just":      ("Just to clarify—", False),
+    "p15_inside":    ("Did you intend to imply it's time to go inside?", False),
+    "p15_yes":       ("This time? Yes!", True),
+    "p15_know":      ("Now I know.", False),
+}
+
+
+def slice_dialogue_turns(take_name: str) -> dict[str, dict]:
+    """
+    Slice all 34 dialogue phrases directly from ElevenLabs' exact per-turn
+    timestamps (`meta["turns"]`) + Whisper word spans inside each turn,
+    splitting the two compound turns (`p13_seed_full`, `p15_full`) cleanly at
+    their acoustic RMS silence valley after "clarify" with a hard <= -48 dBFS
+    hot-cut assertion on every boundary.
+    """
+    audio, words, meta = load_take(take_name)
+    n = len(audio)
+    turns = meta["turns"]
+    assert len(turns) >= 32, f"Expected >=32 turns in {take_name}, got {len(turns)}"
+
+    # Align each turn sequentially to its exact Whisper word span (immune to
+    # cumulative ElevenLabs voice_segments clock drift across 65s takes) and
+    # cut every boundary squarely inside a <= -48 dBFS inter-word silence valley.
+    import re
+    def _norm(s: str) -> list[str]:
+        s = re.sub(r"\[[^\]]*\]", " ", s)
+        s = re.sub(r"[^a-zA-Z0-9']+", " ", s).lower().strip()
+        return [w for w in s.split() if w and w != "brrrr"]
+
+    w_norms = [re.sub(r"[^a-z0-9']+", "", w["word"].lower()) for w in words]
+    turn_wspans: list[tuple[int, int]] = []
+    cur = 0
+    for t in turns:
+        toks = _norm(t["text"])
+        first_tok, last_tok = toks[0], toks[-1]
+        # Find start word near cur (allow +-4 slack for contractions/skips)
+        ws = cur
+        for k in range(cur, min(len(w_norms), cur + 6)):
+            if w_norms[k] == first_tok or first_tok.startswith(w_norms[k]) or w_norms[k].startswith(first_tok):
+                ws = k
+                break
+        # Find end word near ws + len(toks) - 1
+        est_we = min(len(w_norms) - 1, ws + max(0, len(toks) - 1))
+        we = est_we
+        for delta in (0, -1, 1, -2, 2, -3, 3):
+            k = est_we + delta
+            if ws <= k < len(w_norms) and (w_norms[k] == last_tok or last_tok.startswith(w_norms[k]) or w_norms[k].startswith(last_tok)):
+                we = k
+                break
+        turn_wspans.append((ws, we))
+        cur = we + 1
+
+    bounds = [max(0, int((float(words[turn_wspans[0][0]]["start"]) - 0.15) * SR))]
+    for i in range(len(turns) - 1):
+        end_i = float(words[turn_wspans[i][1]]["end"])
+        start_next = float(words[turn_wspans[i + 1][0]]["start"])
+        if start_next - end_i < 0.06:
+            hi = min(n / SR - 0.02, float(words[turn_wspans[i + 1][0]]["end"]) - 0.03)
+            cut = find_quiet_cut(audio, end_i, max(end_i + 0.04, hi), prefer="mid")
+        else:
+            true_end_samp = find_post_word_silence(audio, end_i, start_next)
+            true_end_t = true_end_samp / SR
+            t_lo = min(true_end_t + 0.015, start_next - 0.02)
+            t_hi = max(t_lo + 0.01, start_next - 0.02)
+            cut = find_quiet_cut(audio, t_lo, t_hi, prefer="mid") if t_hi > t_lo + 0.015 else true_end_samp
+        if not turns[i]["id"].startswith("_warmup") and not turns[i + 1]["id"].startswith("_warmup"):
+            c_win = audio[max(0, cut - int(0.020 * SR)):min(n, cut + int(0.020 * SR))]
+            c_rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(c_win ** 2)) + 1e-12))
+            if c_rms_db > -48.0:
+                w_hi = min(n / SR - 0.02, float(words[turn_wspans[i + 1][0]]["end"]) - 0.03)
+                cut = find_quiet_cut(audio, end_i, max(end_i + 0.05, w_hi), prefer="mid")
+                c_win = audio[max(0, cut - int(0.020 * SR)):min(n, cut + int(0.020 * SR))]
+                c_rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(c_win ** 2)) + 1e-12))
+            assert c_rms_db <= -48.0, (
+                f"Hot turn cut in {take_name} between {turns[i]['id']} and {turns[i+1]['id']} "
+                f"at {cut/SR:.3f}s (RMS={c_rms_db:.1f} dB)"
+            )
+        bounds.append(cut)
+    bounds.append(min(n, int((float(words[turn_wspans[-1][1]]["end"]) + 0.45) * SR)))
+
+    def build_clip(pid: str, spk: str, c0: int, c1: int) -> dict:
+        canon, keep_b = DIALOGUE_CANON[pid]
+        seg = audio[c0:c1].copy()
+        abs_seg = np.abs(seg)
+        peak = float(np.max(abs_seg) + 1e-9)
+        thresh_s = peak * (10.0 ** ((-54.0 if keep_b else -46.0) / 20.0))
+        thresh_e = peak * (10.0 ** (-56.0 / 20.0))
+        above_s = np.where(abs_seg > thresh_s)[0]
+        above_e = np.where(abs_seg > thresh_e)[0]
+        if len(above_s) > 0 and len(above_e) > 0:
+            lead_pad = int((0.055 if keep_b else 0.040) * SR)
+            tail_pad = int(0.145 * SR)
+            trim_s = max(0, int(above_s[0]) - lead_pad)
+            trim_e = min(len(seg), int(above_e[-1]) + tail_pad)
+            seg = seg[trim_s:trim_e]
+            c0 += trim_s
+            c1 = c0 + len(seg)
+
+        fi = min(int(0.016 * SR), len(seg) // 5)
+        fo = min(int(0.028 * SR), len(seg) // 5)
+        if fi > 1:
+            seg[:fi] *= 0.5 * (1.0 - np.cos(np.pi * np.arange(fi) / fi))
+        if fo > 1:
+            seg[-fo:] *= 0.5 * (1.0 + np.cos(np.pi * np.arange(fo) / fo))
+
+        src_start = c0 / SR
+        src_end = c1 / SR
+        rel_words = []
+        for w in words:
+            w_mid = 0.5 * (float(w["start"]) + float(w["end"]))
+            if src_start - 0.03 <= w_mid <= src_end + 0.03:
+                ws_t = max(0.0, float(w["start"]) - src_start)
+                we_t = min(len(seg) / SR, max(ws_t + 0.04, float(w["end"]) - src_start))
+                rel_words.append({"word": w["word"].strip(), "start": round(ws_t, 4), "end": round(we_t, 4)})
+
+        a_rel = np.abs(seg)
+        ab40 = np.where(a_rel > float(np.max(a_rel) + 1e-9) * (10.0 ** (-40.0 / 20.0)))[0]
+        true_w_off = (int(ab40[0]) / SR) if len(ab40) > 0 else (rel_words[0]["start"] if rel_words else 0.0)
+        true_w_end = (int(ab40[-1]) / SR) if len(ab40) > 0 else (len(seg) / SR)
+        return {
+            "id": pid,
+            "canon": canon,
+            "speaker": spk,
+            "take": take_name,
+            "clip": seg,
+            "dur": len(seg) / SR,
+            "word_offset": true_w_off,
+            "speech_dur": max(0.08, true_w_end - true_w_off),
+            "rel_words": rel_words,
+            "raw_rms_db": round(measure_active_rms_db(seg), 2),
+        }
+
+    def split_after_word(c0: int, c1: int, target_substr: str) -> int:
+        t0, t1 = c0 / SR, c1 / SR
+        t_words = [w for w in words if t0 - 0.05 <= 0.5 * (float(w["start"]) + float(w["end"])) <= t1 + 0.05]
+        split_idx = None
+        for idx, w in enumerate(t_words[:-1]):
+            if target_substr in w["word"].lower():
+                split_idx = idx
+                break
+        assert split_idx is not None, f"Could not find {target_substr!r} in turn words {[w['word'] for w in t_words]}"
+        w_end = float(t_words[split_idx]["end"])
+        w_next = float(t_words[split_idx + 1]["start"])
+        if w_next - w_end >= 0.04:
+            cut = find_quiet_cut(audio, w_end, w_next, prefer="mid")
+        else:
+            cut = find_quiet_cut(audio, w_end - 0.02, float(t_words[split_idx + 1]["end"]) - 0.04, prefer="mid")
+        c_win = audio[max(0, cut - int(0.020 * SR)):min(n, cut + int(0.020 * SR))]
+        c_rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(c_win ** 2)) + 1e-12))
+        assert c_rms_db <= -42.0, f"Hot internal split after {target_substr!r} at {cut/SR:.3f}s (RMS={c_rms_db:.1f} dB)"
+        return cut
+
+    out: dict[str, dict] = {}
+    for i, t in enumerate(turns):
+        tid = t["id"]
+        if tid.startswith("_warmup"):
+            continue
+        c0, c1 = bounds[i], bounds[i + 1]
+        spk = t["speaker"]
+        if tid == "p13_seed_full":
+            mid = split_after_word(c0, c1, "clarify")
+            out["p13_clarify"] = build_clip("p13_clarify", spk, c0, mid)
+            out["p13_seed_rest"] = build_clip("p13_seed_rest", spk, mid, c1)
+        elif tid == "p15_full":
+            mid = split_after_word(c0, c1, "clarify")
+            out["p15_just"] = build_clip("p15_just", spk, c0, mid)
+            out["p15_inside"] = build_clip("p15_inside", spk, mid, c1)
+        else:
+            out[tid] = build_clip(tid, spk, c0, c1)
+    assert len(out) == 34, f"Expected 34 dialogue phrases, got {len(out)}"
+    return out
+
+
 def main():
     # =========================================================================
     # STREAM 1: ALL 16 NARRATOR (ROGER) LINES FROM ONE SINGLE STUDIO TAKE
@@ -319,43 +559,7 @@ def main():
     # =========================================================================
     # STREAM 2: ALL 34 PIP + KIT LINES FROM ONE SINGLE DIALOGUE TAKE
     # =========================================================================
-    dlg = slice_take_phrases(DIALOGUE_TAKE, [
-        {"id": "_warmup_dlg",     "ws": 0,   "we": 5,   "_skip": True},
-        {"id": "p02_catch",       "ws": 6,   "we": 6,   "speaker": "pip", "canon": "Catch!"},
-        {"id": "p03_dark",        "ws": 7,   "we": 9,   "speaker": "pip", "canon": "It's getting dark.", "cut_after_sec": 4.66},
-        {"id": "p04_wait",        "ws": 10,  "we": 10,  "speaker": "kit", "canon": "Wait.", "start_sec": 4.66},
-        {"id": "p04_whysay",      "ws": 11,  "we": 15,  "speaker": "kit", "canon": "Why did you say that?"},
-        {"id": "p05_whyask",      "ws": 16,  "we": 19,  "speaker": "pip", "canon": "Why do you ask?"},
-        {"id": "p05_clarify",     "ws": 20,  "we": 21,  "speaker": "kit", "canon": "To clarify."},
-        {"id": "p05_whyclar",     "ws": 22,  "we": 23,  "speaker": "pip", "canon": "Why clarify?"},
-        {"id": "p05_assume",      "ws": 24,  "we": 28,  "speaker": "kit", "canon": "I don't assume to know."},
-        {"id": "p06_whatdont",    "ws": 29,  "we": 32,  "speaker": "pip", "canon": "What don't you know?"},
-        {"id": "p06_intend",      "ws": 33,  "we": 35,  "speaker": "kit", "canon": "What you intend."},
-        {"id": "p06_whatdo",      "ws": 36,  "we": 39,  "speaker": "pip", "canon": "What do I intend?"},
-        {"id": "p06_asking",      "ws": 40,  "we": 43,  "speaker": "kit", "canon": "That's what I'm asking!", "keep_breath": True},
-        {"id": "p07_help",        "ws": 44,  "we": 46,  "speaker": "kit", "canon": "Help me clarify."},
-        {"id": "p07_inside",      "ws": 47,  "we": 56,  "speaker": "kit", "canon": "Did you intend to imply it's time to go inside?"},
-        {"id": "p08_no",          "ws": 57,  "we": 64,  "speaker": "pip", "canon": "No! We don't have to go in yet."},
-        {"id": "p08_phew",        "ws": 65,  "we": 65,  "speaker": "kit", "canon": "Phew!", "keep_breath": True},
-        {"id": "p08_wait",        "ws": 66,  "we": 66,  "speaker": "kit", "canon": "...Wait."},
-        {"id": "p09_flash",       "ws": 67,  "we": 80,  "speaker": "kit", "canon": "Did you intend to imply we need a flashlight?"},
-        {"id": "p10_no",          "ws": 81,  "we": 87,  "speaker": "pip", "canon": "No! I can still see it fine."},
-        {"id": "p10_anything",    "ws": 88,  "we": 96,  "speaker": "kit", "canon": "Wait... did you intend to imply anything at all?", "keep_breath": True},
-        {"id": "p11_no",          "ws": 97,  "we": 102, "speaker": "pip", "canon": "No! I didn't intend to imply.", "keep_breath": True},
-        {"id": "p11_saw",         "ws": 103, "we": 108, "speaker": "pip", "canon": "I just said what I saw."},
-        {"id": "p11_ohlook",      "ws": 109, "we": 110, "speaker": "pip", "canon": "Oh—look!", "keep_breath": True},
-        {"id": "p12_fireflies",   "ws": 111, "we": 111, "speaker": "pip", "canon": "Fireflies!"},
-        {"id": "p12_good_in",     "ws": 112, "we": 117, "speaker": "pip", "canon": "Good thing you didn't go inside."},
-        {"id": "p12_good_ass",    "ws": 118, "we": 122, "speaker": "kit", "canon": "Good thing I didn't assume."},
-        {"id": "p13_whyask",      "ws": 123, "we": 126, "speaker": "pip", "canon": "Why do you ask?", "cut_after_sec": 49.34},
-        {"id": "p13_clarify",     "ws": 127, "we": 130, "speaker": "kit", "canon": "I ask to clarify", "start_sec": 49.34},
-        {"id": "p13_seed_rest",   "ws": 131, "we": 141, "speaker": "kit", "canon": "because I don't assume to know if you intend to imply.", "cut_after_sec": 54.54},
-        {"id": "p14_chilly",      "ws": 142, "we": 144, "speaker": "pip", "canon": "Brrr... it's getting chilly.", "start_sec": 54.54, "cut_after_sec": 56.76, "keep_breath": True},
-        {"id": "p15_just",        "ws": 145, "we": 147, "speaker": "kit", "canon": "Just to clarify—", "start_sec": 56.76},
-        {"id": "p15_inside",      "ws": 148, "we": 157, "speaker": "kit", "canon": "Did you intend to imply it's time to go inside?"},
-        {"id": "p15_yes",         "ws": 158, "we": 160, "speaker": "pip", "canon": "This time? Yes!", "keep_breath": True},
-        {"id": "p15_know",        "ws": 161, "we": 163, "speaker": "kit", "canon": "Now I know."},
-    ])
+    dlg = slice_dialogue_turns(DIALOGUE_TAKE)
 
     clips: dict[str, dict] = {}
     clips.update(nar)
@@ -518,7 +722,7 @@ def main():
             "trans_in": {"type": "twilight_dissolve", "dur": 0.62},
             "pre": 0.90,
             "items": [
-                ("p12_fireflies", 1.85),
+                ("p12_fireflies", 2.20),
                 ("p12_good_in",   1.75),
                 ("p12_good_ass",  1.90),
             ],
@@ -707,6 +911,8 @@ def main():
 
     _, _, nar_meta = load_take(NARRATOR_TAKE)
     _, _, dlg_meta = load_take(DIALOGUE_TAKE)
+    nar_cast = nar_meta.get("cast", {})
+    dlg_cast = dlg_meta.get("cast", {})
     takes_locked = {
         "narrator": f"{NARRATOR_TAKE} ({nar_meta.get('request_id', '')})",
         "dialogue": f"{DIALOGUE_TAKE} ({dlg_meta.get('request_id', '')})",
@@ -719,9 +925,9 @@ def main():
         "duration": round(total_dur, 4),
         "recorded_word_speed_changed": False,
         "cast": {
-            "narrator": "Roger - Calm, Clear and Neutral (1L0ubPimgT4w6tFx3EmH)",
-            "pip":      "Emma - Adorable and Upbeat (pPdl9cQBQq4p6mRkZy2Z)",
-            "kit":      "Teddy Twinkle - Cute Cartoon (XjGYkUkzth8BPs29fmcV)",
+            "narrator": f"{nar_cast.get('narrator', {}).get('name', 'Roger')} ({nar_cast.get('narrator', {}).get('voice_id', '1L0ubPimgT4w6tFx3EmH')})",
+            "pip":      f"{dlg_cast.get('pip', {}).get('name', 'Teddy Twinkle')} ({dlg_cast.get('pip', {}).get('voice_id', 'XjGYkUkzth8BPs29fmcV')})",
+            "kit":      f"{dlg_cast.get('kit', {}).get('name', 'Emma')} ({dlg_cast.get('kit', {}).get('voice_id', 'pPdl9cQBQq4p6mRkZy2Z')})",
         },
         "takes_locked": takes_locked,
         "scenes": scenes_out,

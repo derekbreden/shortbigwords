@@ -103,14 +103,24 @@ def polish_speaker_stem(sig: np.ndarray, spk: str) -> np.ndarray:
             "equalizer=f=7300:t=q:w=2.4:g=-1.6,"
             "acompressor=threshold=-20dB:ratio=2.0:attack=12:release=140:makeup=1.2"
         )
-    else:
-        # Pip & Kit: warm, silky child-voice polish (gentle body warmth, tame 3.2 kHz harshness, soft de-ess)
+    elif spk == "pip":
+        # Pip (older kid, Blue beanie — Teddy Twinkle ~200 Hz): natural warm boy clarity
         af = (
-            "highpass=f=110:poles=2,"
-            "equalizer=f=240:t=q:w=1.0:g=1.2,"
-            "equalizer=f=3200:t=q:w=1.6:g=-1.5,"
-            "equalizer=f=6800:t=q:w=2.2:g=-1.8,"
+            "highpass=f=95:poles=2,"
+            "equalizer=f=220:t=q:w=1.0:g=0.8,"
+            "equalizer=f=3000:t=q:w=1.6:g=-1.2,"
+            "equalizer=f=6800:t=q:w=2.2:g=-1.6,"
             "acompressor=threshold=-20dB:ratio=2.0:attack=10:release=120:makeup=1.0"
+        )
+    else:
+        # Kit (younger kid, Red scarf — Emma ~280 Hz): silky warmth + crisp big-word articulation
+        af = (
+            "highpass=f=115:poles=2,"
+            "equalizer=f=260:t=q:w=1.0:g=1.2,"
+            "equalizer=f=2200:t=q:w=1.3:g=0.6,"
+            "equalizer=f=3600:t=q:w=1.6:g=-1.4,"
+            "equalizer=f=7000:t=q:w=2.2:g=-1.8,"
+            "acompressor=threshold=-20dB:ratio=2.0:attack=10:release=120:makeup=1.1"
         )
     subprocess.run(
         ["ffmpeg", "-y", "-v", "error", "-i", in_p, "-af", af, "-ac", "1", "-ar", str(SR), "-c:a", "pcm_f32le", out_p],
