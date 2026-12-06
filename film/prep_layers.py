@@ -315,76 +315,6 @@ def _hill_y(arr: np.ndarray, x: int, y_min: int = 850, thresh: float = 85.0) -> 
     return (y_min + int(idx[0])) if len(idx) > 0 else 950
 
 
-def fix_sp10_three_arms(im: Image.Image) -> Image.Image:
-    """
-    Remove Pip's hallucinated dangling 3rd arm on the back-left of sp10_left_scoop.jpg (1024x1024),
-    restoring the smooth sky gradient on the left and continuing Pip's left tunic shoulder contour
-    cleanly up to the chin/neck outline (matching Pip's two-armed pose holding the ball!).
-    """
-    arr = np.array(im.convert("RGB"), dtype=np.float32)
-    h, w, _ = arr.shape
-    assert (w, h) == (1024, 1024), f"Expected 1024x1024, got {(w, h)}"
-
-    # Smooth quadratic Bezier continuing Pip's left tunic edge from (315.5, 780) -> (320.5, 760) -> (327.0, 745.0)
-    # Build lookup x_edge(y) for y in [745..852]
-    p0 = np.array([315.5, 780.0])
-    p1 = np.array([319.8, 760.0])
-    p2 = np.array([327.2, 744.8])
-    ts = np.linspace(0.0, 1.0, 400)
-    pts = ((1 - ts)[:, None] ** 2) * p0 + (2 * (1 - ts) * ts)[:, None] * p1 + (ts[:, None] ** 2) * p2
-
-    def edge_x_at_y(yv: float) -> float:
-        if yv >= 780.0:
-            # Existing tunic left edge continues down at slope dx/dy = -0.185
-            return 315.5 - (yv - 780.0) * 0.185
-        idx = int(np.argmin(np.abs(pts[:, 1] - yv)))
-        return float(pts[idx, 0])
-
-    # Sample clean sky profile per row from x=[210..248] (pure sky directly left of the arm)
-    rng = np.random.default_rng(1010)
-    sky_prof = np.median(arr[:, 210:248, :], axis=1)  # (H, 3)
-    sky_noise = rng.normal(0.0, 0.45, size=(h, w, 1)).astype(np.float32)
-    tunic_rgb = np.median(arr[790:825, 325:365].reshape(-1, 3), axis=0)
-
-    # 1. Erase dangling back-left arm strictly below Pip's head/chin contour and left of the shoulder curve
-    luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
-    # Find bottom boundary of Pip's head/chin ink for x in [254..332] so we NEVER erase a single chin pixel!
-    # Head/chin bottom is above y=745 everywhere except right at the junction x=326..330 (y~745).
-    for y in range(744, 854):
-        ex = edge_x_at_y(float(y))
-        # Below y=782, stay 5px safely in pure sky left of Pip's untouched original tunic AA edge!
-        x_max = int(math.floor(ex)) - (5 if y >= 782 else 0)
-        for x in range(254, x_max):
-            # Guard chin curve at upper-right corner (x in [318..327], y in [744..747])
-            if y <= 747 and x >= 318:
-                continue
-            arr[y, x] = sky_prof[y] + sky_noise[y, x, 0]
-
-    # 2. Erase the small diagonal armpit crease inside Pip's cream tunic (y in [756..776], right of curve)
-    for y in range(754, 779):
-        ex = edge_x_at_y(float(y))
-        for x in range(int(math.ceil(ex)), 334):
-            arr[y, x] = tunic_rgb + sky_noise[y, x, 0] * 0.5
-
-    # 3. Draw 4x-supersampled anti-aliased ink stroke seamlessly continuing Pip's left tunic edge up to the chin!
-    ss = 4
-    stroke_layer = Image.new("RGBA", (w * ss, h * ss), (0, 0, 0, 0))
-    dr = ImageDraw.Draw(stroke_layer)
-    ink_col = (31, 32, 30, 255)
-    r_cap = 1.62 * ss  # ~3.24px stroke width matching Pip's existing tunic edge exact!
-    for k in range(len(pts)):
-        px = pts[k, 0] * ss
-        py = pts[k, 1] * ss
-        dr.ellipse([px - r_cap, py - r_cap, px + r_cap, py + r_cap], fill=ink_col)
-    stroke_ds = stroke_layer.resize((w, h), Image.Resampling.LANCZOS)
-
-    base_rgba = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
-    comp = Image.alpha_composite(base_rgba, stroke_ds).convert("RGB")
-    save_rgb(comp, "sp10_left_two_arms.jpg")
-    print("Fixed sp10_left_scoop.jpg -> removed extra 3rd arm (saved 1024x1024 sp10_left_two_arms.jpg)")
-    return comp
-
-
 def extend_square_horizontal(
     src_name: str,
     out_name: str,
@@ -394,7 +324,6 @@ def extend_square_horizontal(
     flat_rgb=None,
     feather: int = 56,
     grass_spec: dict | None = None,
-    src_image: Image.Image | None = None,
 ):
     """
     Seamlessly extend a 1024x1024 square plate into 1920x1080:
@@ -403,7 +332,7 @@ def extend_square_horizontal(
       - mode="organic_grass": smooth grained sky above meadow + non-mirrored, varied real grass
         patches spliced at ink-free columns with ZERO 24px blade-smearing crossfade!
     """
-    im = src_image.convert("RGB") if src_image is not None else Image.open(os.path.join(ILLUS, src_name)).convert("RGB")
+    im = Image.open(os.path.join(ILLUS, src_name)).convert("RGB")
     sq = im.resize((target_h, target_h), Image.Resampling.LANCZOS)
     sq_arr = np.array(sq, dtype=np.float32)
 
@@ -927,7 +856,6 @@ def main():
         mode="flat",
         flat_rgb=np.array([247, 243, 231], dtype=np.float32),
     )
-    sp10_fixed = fix_sp10_three_arms(Image.open(os.path.join(ILLUS, "sp10_left_scoop.jpg")))
     extend_square_horizontal(
         "sp10_left_scoop.jpg",
         "sp10_left_16x9.jpg",
@@ -939,7 +867,6 @@ def main():
             "left_patches": [(580, 820, 0), (835, 1045, 0)],
             "right_patches": [(620, 880, 0), (34, 205, 0)],
         },
-        src_image=sp10_fixed,
     )
     extend_square_horizontal("sp10_right_closeup.jpg", "sp10_right_16x9.jpg", mode="gradient")
     prep_sp11_clean_sky()

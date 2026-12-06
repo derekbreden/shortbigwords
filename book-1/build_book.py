@@ -264,8 +264,8 @@ def loop_arrow_svg(x_in: float, y_in: float, size_in: float = 1.05) -> str:
     return f"""
     <div style="position:absolute; left:{x_in:.3f}in; top:{y_in:.3f}in; width:{size_in:.3f}in; height:{size_in:.3f}in;">
       <svg viewBox="0 0 110 110" width="100%" height="100%">
-        <path d="M 55,16 A 39,39 0 1,1 22,74" fill="none" stroke="#5D6B82" stroke-width="2.4" stroke-dasharray="5 5" stroke-linecap="round"/>
-        <path d="M 16,65 L 22,76 L 33,71" fill="none" stroke="#5D6B82" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 55,16 A 39,39 0 1,1 21.23,74.50" fill="none" stroke="#5D6B82" stroke-width="2.4" stroke-dasharray="5 5" stroke-linecap="round"/>
+        <path d="M 17.3,84.7 L 21.23,74.50 L 31.9,80.6" fill="none" stroke="#5D6B82" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </div>"""
 
