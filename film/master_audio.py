@@ -274,7 +274,7 @@ def linear_master_24bit(in_wav: str, out_wav: str, target_i: float = -16.0, targ
     subprocess.run(
         [
             "ffmpeg", "-y", "-v", "error", "-i", in_wav,
-            "-af", "alimiter=limit=-6.5dB:attack=3:release=45:level=false:asc=false",
+            "-af", "alimiter=limit=-8.0dB:attack=3:release=45:level=false:asc=false",
             "-ar", str(SR), "-ac", "2", "-c:a", "pcm_f32le", lim_wav,
         ],
         check=True,

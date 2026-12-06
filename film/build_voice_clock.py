@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
 Audio-First Master Clock Builder for "Short Big Words: It's Getting Dark"
-(3-Voice Multi-Speaker Cast: Roger as Narrator, Emma as Pip, Teddy as Kit).
+(3-Voice Whole-Script Single-Take Architecture: ZERO Cross-Session Pickups).
 
-Slices every canonical phrase from our ear-locked ElevenLabs eleven_v4
-(/v1/text-to-dialogue/with-timestamps) 48 kHz float32 WAV takes using exact
-Whisper word indices + dual-threshold acoustic silence-valley guards
-(-46 dB post-word speech-end + -54 dB / 140 ms tail pad + cosine fades,
-ZERO time-stretching).
+Slices all 50 canonical phrases from strictly TWO unbroken ElevenLabs eleven_v4
+single-take recordings so every character stays in ONE consistent studio room
+and microphone distance from start to finish:
+  - `narrator_t1` : All 16 Narrator (Roger) lines in one continuous take.
+  - `dialogue_t1` : All 34 Pip (Emma) + Kit (Teddy) lines in one continuous
+                    multi-voice /v1/text-to-dialogue take.
 
-Calibrates per-speaker nominal active loudness (so Narrator, Pip, and Kit sit
-together on one balanced studio soundstage) with bounded gentle per-phrase
-micro-leveling, spaces phrases with child-comprehension pauses, and exports:
+Uses Whisper word spans + dual-threshold acoustic silence-valley guards plus a
+hard <= -48 dBFS RMS cut-point assertion on every boundary (ZERO split words,
+ZERO time-stretching). Exports:
   - film/out/audio/voice_assembled.wav  (48 kHz mono float32)
   - film/out/audio/voice_narrator.wav   (per-speaker dry stem for custom EQ)
   - film/out/audio/voice_pip.wav
@@ -31,8 +32,11 @@ SR = 48000
 FPS = 30
 ROOT = os.path.dirname(os.path.abspath(__file__))
 AUDIO_DIR = os.path.join(ROOT, "out", "audio")
-TAKES_DIR = os.path.join(AUDIO_DIR, "takes_cast")
+TAKES_DIR = os.path.join(AUDIO_DIR, "takes_single")
 os.makedirs(AUDIO_DIR, exist_ok=True)
+
+NARRATOR_TAKE = "narrator_t1"
+DIALOGUE_TAKE = "dialogue_t1"
 
 # Expressive soft / whisper / SFX target offsets relative to conversational anchor (-21.5 dBFS)
 SOFT_TARGET_OFFSETS_DB = {
@@ -122,37 +126,42 @@ def measure_active_rms_db(seg: np.ndarray) -> float:
 
 def slice_take_phrases(take_name: str, specs: list[dict]) -> dict[str, dict]:
     """
-    Slice ordered phrases from a take cleanly at acoustic RMS valleys between
-    Whisper word spans (never clipping plosives, fricatives, or adjacent turns).
-    Specs may include `_skip: True` warmup spans so neighbor cuts stay exact.
+    Slice ordered phrases cleanly at acoustic RMS valleys between Whisper word spans
+    with zero-gap recovery and a hard <= -48 dBFS RMS cut-point assertion.
     """
     audio, words, _ = load_take(take_name)
     n = len(audio)
     cuts = [max(0, int((float(words[specs[0]["ws"]]["start"]) - 0.20) * SR))]
     for i in range(len(specs) - 1):
         if specs[i].get("cut_after_sec") is not None:
-            cuts.append(int(round(specs[i]["cut_after_sec"] * SR)))
-            continue
-        end_i = float(words[specs[i]["we"]]["end"])
-        start_next = float(words[specs[i + 1]["ws"]]["start"])
-        # Guard against Whisper attaching leading silence onto the next word (zero-gap bug):
-        # if gap < 80ms, search forward across the next word's span for the true silence valley!
-        if start_next - end_i < 0.08:
-            search_hi = min(len(audio) / SR - 0.05, float(words[specs[i + 1]["ws"]]["end"]) - 0.04)
-            cut = find_quiet_cut(audio, end_i, max(end_i + 0.04, search_hi), prefer="mid")
+            cut = int(round(specs[i]["cut_after_sec"] * SR))
         else:
-            true_end_samp = find_post_word_silence(audio, end_i, start_next)
-            true_end_t = true_end_samp / SR
-            if specs[i + 1].get("keep_breath") and (start_next - true_end_t) > 0.12:
-                cut = find_quiet_cut(audio, true_end_t + 0.015, min(true_end_t + 0.22, start_next - 0.03), prefer="left")
+            end_i = float(words[specs[i]["we"]]["end"])
+            start_next = float(words[specs[i + 1]["ws"]]["start"])
+            if start_next - end_i < 0.08:
+                search_hi = min(len(audio) / SR - 0.05, float(words[specs[i + 1]["ws"]]["end"]) - 0.04)
+                cut = find_quiet_cut(audio, end_i, max(end_i + 0.04, search_hi), prefer="mid")
             else:
-                t_lo = min(true_end_t + 0.02, start_next - 0.02)
-                t_hi = max(t_lo + 0.01, start_next - 0.025)
-                cut = find_quiet_cut(audio, t_lo, t_hi, prefer="mid") if t_hi > t_lo + 0.015 else true_end_samp
-        # Hard guard: never allow a hot cut inside a spoken word (> -48 dBFS RMS)!
+                true_end_samp = find_post_word_silence(audio, end_i, start_next)
+                true_end_t = true_end_samp / SR
+                if specs[i + 1].get("keep_breath") and (start_next - true_end_t) > 0.12:
+                    cut = find_quiet_cut(audio, true_end_t + 0.015, min(true_end_t + 0.22, start_next - 0.03), prefer="left")
+                else:
+                    t_lo = min(true_end_t + 0.02, start_next - 0.02)
+                    t_hi = max(t_lo + 0.01, start_next - 0.025)
+                    cut = find_quiet_cut(audio, t_lo, t_hi, prefer="mid") if t_hi > t_lo + 0.015 else true_end_samp
         if not specs[i].get("_skip") and not specs[i + 1].get("_skip"):
             c_win = audio[max(0, cut - int(0.020 * SR)):min(n, cut + int(0.020 * SR))]
             c_rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(c_win ** 2)) + 1e-12))
+            if c_rms_db > -48.0 and specs[i].get("cut_after_sec") is None:
+                # Whisper sometimes includes pre-word silence inside the next word's span;
+                # widen valley search through the next word's end to locate the true silence gap.
+                w_lo = float(words[specs[i]["we"]]["end"])
+                w_hi = min(len(audio) / SR - 0.05, float(words[specs[i + 1]["ws"]]["end"]) - 0.04)
+                if w_hi > w_lo + 0.04:
+                    cut = find_quiet_cut(audio, w_lo, w_hi, prefer="mid")
+                    c_win = audio[max(0, cut - int(0.020 * SR)):min(n, cut + int(0.020 * SR))]
+                    c_rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(c_win ** 2)) + 1e-12))
             assert c_rms_db <= -48.0, (
                 f"Hot cut detected in {take_name} between {specs[i]['id']} and {specs[i+1]['id']} "
                 f"at {cut/SR:.3f}s (RMS={c_rms_db:.1f} dB)"
@@ -189,7 +198,7 @@ def slice_take_phrases(take_name: str, specs: list[dict]) -> dict[str, dict]:
             c0 += trim_s
             c1 = c0 + len(seg)
         if keep_b:
-            max_lead = int(0.65 * SR)
+            max_lead = int(0.75 * SR)
             w_samp = int(float(words[sp["ws"]]["start"]) * SR) - c0
             if w_samp > max_lead:
                 drop = w_samp - max_lead
@@ -233,8 +242,8 @@ def slice_take_phrases(take_name: str, specs: list[dict]) -> dict[str, dict]:
 def calibrate_and_level_clips(clips: dict[str, dict], target_anchor_db: float = -21.5):
     """
     Match each cast member's conversational median active RMS to `target_anchor_db`,
-    gently tame extreme conversational outliers (beyond +-1.5 dB), and place soft
-    storytelling beats (b'doink, Pop!, Phew!, Oh-look, Brrr) at deliberate offsets.
+    gently tame extreme conversational outliers (beyond +-1.4 dB), and place soft
+    storytelling beats at deliberate offsets.
     """
     by_spk: dict[str, list[float]] = {}
     for pid, c in clips.items():
@@ -285,95 +294,72 @@ def format_vtt_ts(t: float) -> str:
 
 def main():
     # =========================================================================
-    # EXACT WHISPER WORD-INDEX SLICES FROM LOCKED MULTI-VOICE TAKES + PICKUPS
+    # STREAM 1: ALL 16 NARRATOR (ROGER) LINES FROM ONE SINGLE STUDIO TAKE
     # =========================================================================
-    a1 = slice_take_phrases("act1_t1", [
-        {"id": "_warmup1",        "ws": 0,  "we": 4,  "_skip": True},
-        {"id": "p01_title",       "ws": 5,  "we": 7,  "speaker": "narrator", "canon": "It's Getting Dark.", "cut_after_sec": 3.18},
+    nar = slice_take_phrases(NARRATOR_TAKE, [
+        {"id": "_warmup_nar",     "ws": 0,  "we": 4,  "_skip": True},
+        {"id": "p01_title",       "ws": 5,  "we": 7,  "speaker": "narrator", "canon": "It's Getting Dark."},
         {"id": "p01_author",      "ws": 8,  "we": 10, "speaker": "narrator", "canon": "By Derek Bredensteiner."},
         {"id": "p01_dedication",  "ws": 11, "we": 16, "speaker": "narrator", "canon": "For Elliott — who asks good questions.", "keep_breath": True},
-        {"id": "_skip_outloud",   "ws": 17, "we": 23, "_skip": True},
-        {"id": "_skip_catch",     "ws": 24, "we": 24, "_skip": True, "cut_after_sec": 10.80},
-        {"id": "p02_inside",      "ws": 25, "we": 30, "speaker": "narrator", "canon": "Some things stay inside our heads."},
-        {"id": "p02_likethis",    "ws": 31, "we": 32, "speaker": "narrator", "canon": "Like this..."},
-        {"id": "p02_badoink",     "ws": 33, "we": 40, "speaker": "narrator", "canon": "B'doink... b'doink... b'doink.", "keep_breath": True},
-        {"id": "_skip_dark",      "ws": 41, "we": 43, "_skip": True},
-        {"id": "p03_q_pip",       "ws": 44, "we": 49, "speaker": "narrator", "canon": "And what's he thinking about there?"},
-        {"id": "p03_a_sunset",    "ws": 50, "we": 52, "speaker": "narrator", "canon": "It's a sunset."},
-        {"id": "p03_q_kit",       "ws": 53, "we": 58, "speaker": "narrator", "canon": "And what's this guy thinking about?"},
-        {"id": "_skip_house",     "ws": 59, "we": 62, "_skip": True},
-        {"id": "p04_his_house",   "ws": 63, "we": 66, "speaker": "narrator", "canon": "Maybe it's his house."},
-        {"id": "p04_q_doing",     "ws": 67, "we": 69, "speaker": "narrator", "canon": "What's he doing?"},
-        {"id": "_skip_walking",   "ws": 70, "we": 78, "_skip": True},
+        {"id": "p02_outloud",     "ws": 17, "we": 23, "speaker": "narrator", "canon": "Some things we say out loud, like..."},
+        {"id": "p02_inside",      "ws": 24, "we": 29, "speaker": "narrator", "canon": "Some things stay inside our heads."},
+        {"id": "p02_likethis",    "ws": 30, "we": 31, "speaker": "narrator", "canon": "Like this...", "cut_after_sec": 12.92},
+        {"id": "p02_badoink",     "ws": 33, "we": 35, "speaker": "narrator", "canon": "B'doink... b'doink... b'doink.", "start_sec": 12.92, "keep_breath": True},
+        {"id": "p03_q_pip",       "ws": 36, "we": 41, "speaker": "narrator", "canon": "And what's he thinking about there?"},
+        {"id": "p03_a_sunset",    "ws": 42, "we": 44, "speaker": "narrator", "canon": "It's a sunset."},
+        {"id": "p03_q_kit",       "ws": 45, "we": 50, "speaker": "narrator", "canon": "And what's this guy thinking about?"},
+        {"id": "p03_a_house",     "ws": 51, "we": 54, "speaker": "narrator", "canon": "Ah, that's a house.", "keep_breath": True},
+        {"id": "p04_his_house",   "ws": 55, "we": 58, "speaker": "narrator", "canon": "Maybe it's his house."},
+        {"id": "p04_q_doing",     "ws": 59, "we": 61, "speaker": "narrator", "canon": "What's he doing?"},
+        {"id": "p04_walking",     "ws": 62, "we": 64, "speaker": "narrator", "canon": "He's walking away.", "cut_after_sec": 25.88},
+        {"id": "p08_pop",         "ws": 65, "we": 65, "speaker": "narrator", "canon": "Pop!", "start_sec": 25.88, "cut_after_sec": 26.52},
+        {"id": "p10_pop",         "ws": 66, "we": 66, "speaker": "narrator", "canon": "Pop!", "start_sec": 26.52, "end_sec": 27.18},
     ])
 
-    # Act 1 clean contextual pickups (zero bleed on Catch!, brighter Pip p03_dark, warmer house, grounded Kit Sp4)
-    pk_catch = slice_take_phrases("pickup_sp02_catch_t1", [
-        {"id": "p02_outloud",     "ws": 0,  "we": 6,  "speaker": "narrator", "canon": "Some things we say out loud, like...", "cut_after_sec": 2.53},
-        {"id": "p02_catch",       "ws": 7,  "we": 7,  "speaker": "pip",      "canon": "Catch!", "start_sec": 2.53, "cut_after_sec": 3.25},
-        {"id": "_skip_tail",      "ws": 8,  "we": 13, "_skip": True},
-    ])
-    pk_dark_house = slice_take_phrases("pickup_sp03_dark_house_t2", [
-        {"id": "_skip_w1",        "ws": 0,  "we": 4,  "_skip": True},
-        {"id": "p03_dark",        "ws": 5,  "we": 7,  "speaker": "pip",      "canon": "It's getting dark."},
-        {"id": "_skip_w2",        "ws": 8,  "we": 13, "_skip": True},
-        {"id": "p03_a_house",     "ws": 14, "we": 17, "speaker": "narrator", "canon": "Ah, that's a house.", "keep_breath": True},
-        {"id": "_skip_w3",        "ws": 18, "we": 21, "_skip": True},
-    ])
-    pk_kit4 = slice_take_phrases("pickup_sp04_kit_t2", [
-        {"id": "p04_walking",     "ws": 0,  "we": 2,  "speaker": "narrator", "canon": "He's walking away."},
-        {"id": "p04_wait",        "ws": 3,  "we": 3,  "speaker": "kit",      "canon": "Wait."},
-        {"id": "p04_whysay",      "ws": 4,  "we": 8,  "speaker": "kit",      "canon": "Why did you say that?"},
-        {"id": "_skip_w2",        "ws": 9,  "we": 12, "_skip": True},
-    ])
-
-    a2 = slice_take_phrases("act2_t2", [
-        {"id": "_warmup2",        "ws": 0,  "we": 5,  "_skip": True},
-        {"id": "p05_whyask",      "ws": 6,  "we": 9,  "speaker": "pip",      "canon": "Why do you ask?"},
-        {"id": "p05_clarify",     "ws": 10, "we": 11, "speaker": "kit",      "canon": "To clarify."},
-        {"id": "p05_whyclar",     "ws": 12, "we": 13, "speaker": "pip",      "canon": "Why clarify?"},
-        {"id": "p05_assume",      "ws": 14, "we": 18, "speaker": "kit",      "canon": "I don't assume to know."},
-        {"id": "p06_whatdont",    "ws": 19, "we": 22, "speaker": "pip",      "canon": "What don't you know?"},
-        {"id": "p06_intend",      "ws": 23, "we": 25, "speaker": "kit",      "canon": "What you intend."},
-        {"id": "p06_whatdo",      "ws": 26, "we": 29, "speaker": "pip",      "canon": "What do I intend?"},
-        {"id": "p06_asking",      "ws": 30, "we": 33, "speaker": "kit",      "canon": "That's what I'm asking!", "keep_breath": True},
-        {"id": "p07_help",        "ws": 34, "we": 36, "speaker": "kit",      "canon": "Help me clarify."},
-        {"id": "p07_inside",      "ws": 37, "we": 46, "speaker": "kit",      "canon": "Did you intend to imply it's time to go inside?"},
-        {"id": "p08_no",          "ws": 47, "we": 54, "speaker": "pip",      "canon": "No! We don't have to go in yet.", "cut_after_sec": 21.72},
-        {"id": "p08_pop",         "ws": 55, "we": 55, "speaker": "narrator", "canon": "Pop!", "start_sec": 21.72, "cut_after_sec": 22.45},
-        {"id": "p08_phew",        "ws": 56, "we": 56, "speaker": "kit",      "canon": "Phew!", "start_sec": 22.45, "keep_breath": True},
-        {"id": "p08_wait",        "ws": 57, "we": 57, "speaker": "kit",      "canon": "...Wait."},
-    ])
-
-    a3 = slice_take_phrases("act3_t1", [
-        {"id": "_warmup3",        "ws": 0,  "we": 8,  "_skip": True},
-        {"id": "p09_flash",       "ws": 9,  "we": 17, "speaker": "kit",      "canon": "Did you intend to imply we need a flashlight?"},
-        {"id": "p10_no",          "ws": 18, "we": 24, "speaker": "pip",      "canon": "No! I can still see it fine.", "cut_after_sec": 9.01},
-        {"id": "p10_pop",         "ws": 25, "we": 25, "speaker": "narrator", "canon": "Pop!", "start_sec": 9.01, "cut_after_sec": 9.65},
-        {"id": "p10_anything",    "ws": 26, "we": 34, "speaker": "kit",      "canon": "Wait... did you intend to imply anything at all?", "start_sec": 9.65, "keep_breath": True},
-        {"id": "p11_no",          "ws": 35, "we": 40, "speaker": "pip",      "canon": "No! I didn't intend to imply.", "keep_breath": True},
-        {"id": "p11_saw",         "ws": 41, "we": 46, "speaker": "pip",      "canon": "I just said what I saw."},
-        {"id": "p11_ohlook",      "ws": 47, "we": 48, "speaker": "pip",      "canon": "Oh—look!", "keep_breath": True},
-        {"id": "p12_fireflies",   "ws": 49, "we": 49, "speaker": "pip",      "canon": "Fireflies!"},
-        {"id": "p12_good_in",     "ws": 50, "we": 55, "speaker": "pip",      "canon": "Good thing you didn't go inside."},
-        {"id": "p12_good_ass",    "ws": 56, "we": 60, "speaker": "kit",      "canon": "Good thing I didn't assume."},
-    ])
-
-    a4 = slice_take_phrases("act4_t1", [
-        {"id": "_warmup4",        "ws": 0,  "we": 10, "_skip": True},
-        {"id": "p13_whyask",      "ws": 11, "we": 14, "speaker": "pip",      "canon": "Why do you ask?"},
-        {"id": "p13_clarify",     "ws": 15, "we": 18, "speaker": "kit",      "canon": "I ask to clarify"},
-        {"id": "p13_seed_rest",   "ws": 19, "we": 29, "speaker": "kit",      "canon": "because I don't assume to know if you intend to imply."},
-        {"id": "p14_chilly",      "ws": 30, "we": 32, "speaker": "pip",      "canon": "Brrr... it's getting chilly.", "start_sec": 11.75, "keep_breath": True},
-        {"id": "p15_just",        "ws": 33, "we": 35, "speaker": "kit",      "canon": "Just to clarify—"},
-        {"id": "p15_inside",      "ws": 36, "we": 45, "speaker": "kit",      "canon": "Did you intend to imply it's time to go inside?"},
-        {"id": "p15_yes",         "ws": 46, "we": 48, "speaker": "pip",      "canon": "This time? Yes!", "keep_breath": True},
-        {"id": "p15_know",        "ws": 49, "we": 51, "speaker": "kit",      "canon": "Now I know."},
+    # =========================================================================
+    # STREAM 2: ALL 34 PIP + KIT LINES FROM ONE SINGLE DIALOGUE TAKE
+    # =========================================================================
+    dlg = slice_take_phrases(DIALOGUE_TAKE, [
+        {"id": "_warmup_dlg",     "ws": 0,   "we": 5,   "_skip": True},
+        {"id": "p02_catch",       "ws": 6,   "we": 6,   "speaker": "pip", "canon": "Catch!"},
+        {"id": "p03_dark",        "ws": 7,   "we": 9,   "speaker": "pip", "canon": "It's getting dark.", "cut_after_sec": 4.66},
+        {"id": "p04_wait",        "ws": 10,  "we": 10,  "speaker": "kit", "canon": "Wait.", "start_sec": 4.66},
+        {"id": "p04_whysay",      "ws": 11,  "we": 15,  "speaker": "kit", "canon": "Why did you say that?"},
+        {"id": "p05_whyask",      "ws": 16,  "we": 19,  "speaker": "pip", "canon": "Why do you ask?"},
+        {"id": "p05_clarify",     "ws": 20,  "we": 21,  "speaker": "kit", "canon": "To clarify."},
+        {"id": "p05_whyclar",     "ws": 22,  "we": 23,  "speaker": "pip", "canon": "Why clarify?"},
+        {"id": "p05_assume",      "ws": 24,  "we": 28,  "speaker": "kit", "canon": "I don't assume to know."},
+        {"id": "p06_whatdont",    "ws": 29,  "we": 32,  "speaker": "pip", "canon": "What don't you know?"},
+        {"id": "p06_intend",      "ws": 33,  "we": 35,  "speaker": "kit", "canon": "What you intend."},
+        {"id": "p06_whatdo",      "ws": 36,  "we": 39,  "speaker": "pip", "canon": "What do I intend?"},
+        {"id": "p06_asking",      "ws": 40,  "we": 43,  "speaker": "kit", "canon": "That's what I'm asking!", "keep_breath": True},
+        {"id": "p07_help",        "ws": 44,  "we": 46,  "speaker": "kit", "canon": "Help me clarify."},
+        {"id": "p07_inside",      "ws": 47,  "we": 56,  "speaker": "kit", "canon": "Did you intend to imply it's time to go inside?"},
+        {"id": "p08_no",          "ws": 57,  "we": 64,  "speaker": "pip", "canon": "No! We don't have to go in yet."},
+        {"id": "p08_phew",        "ws": 65,  "we": 65,  "speaker": "kit", "canon": "Phew!", "keep_breath": True},
+        {"id": "p08_wait",        "ws": 66,  "we": 66,  "speaker": "kit", "canon": "...Wait."},
+        {"id": "p09_flash",       "ws": 67,  "we": 80,  "speaker": "kit", "canon": "Did you intend to imply we need a flashlight?"},
+        {"id": "p10_no",          "ws": 81,  "we": 87,  "speaker": "pip", "canon": "No! I can still see it fine."},
+        {"id": "p10_anything",    "ws": 88,  "we": 96,  "speaker": "kit", "canon": "Wait... did you intend to imply anything at all?", "keep_breath": True},
+        {"id": "p11_no",          "ws": 97,  "we": 102, "speaker": "pip", "canon": "No! I didn't intend to imply.", "keep_breath": True},
+        {"id": "p11_saw",         "ws": 103, "we": 108, "speaker": "pip", "canon": "I just said what I saw."},
+        {"id": "p11_ohlook",      "ws": 109, "we": 110, "speaker": "pip", "canon": "Oh—look!", "keep_breath": True},
+        {"id": "p12_fireflies",   "ws": 111, "we": 111, "speaker": "pip", "canon": "Fireflies!"},
+        {"id": "p12_good_in",     "ws": 112, "we": 117, "speaker": "pip", "canon": "Good thing you didn't go inside."},
+        {"id": "p12_good_ass",    "ws": 118, "we": 122, "speaker": "kit", "canon": "Good thing I didn't assume."},
+        {"id": "p13_whyask",      "ws": 123, "we": 126, "speaker": "pip", "canon": "Why do you ask?", "cut_after_sec": 49.34},
+        {"id": "p13_clarify",     "ws": 127, "we": 130, "speaker": "kit", "canon": "I ask to clarify", "start_sec": 49.34},
+        {"id": "p13_seed_rest",   "ws": 131, "we": 141, "speaker": "kit", "canon": "because I don't assume to know if you intend to imply.", "cut_after_sec": 54.54},
+        {"id": "p14_chilly",      "ws": 142, "we": 144, "speaker": "pip", "canon": "Brrr... it's getting chilly.", "start_sec": 54.54, "cut_after_sec": 56.76, "keep_breath": True},
+        {"id": "p15_just",        "ws": 145, "we": 147, "speaker": "kit", "canon": "Just to clarify—", "start_sec": 56.76},
+        {"id": "p15_inside",      "ws": 148, "we": 157, "speaker": "kit", "canon": "Did you intend to imply it's time to go inside?"},
+        {"id": "p15_yes",         "ws": 158, "we": 160, "speaker": "pip", "canon": "This time? Yes!", "keep_breath": True},
+        {"id": "p15_know",        "ws": 161, "we": 163, "speaker": "kit", "canon": "Now I know."},
     ])
 
     clips: dict[str, dict] = {}
-    for d in (a1, pk_catch, pk_dark_house, pk_kit4, a2, a3, a4):
-        clips.update(d)
+    clips.update(nar)
+    clips.update(dlg)
 
     # Calibrate per-speaker soundstage balance & bounded micro-leveling
     calibrate_and_level_clips(clips, target_anchor_db=-21.5)
@@ -399,7 +385,7 @@ def main():
             "items": [
                 ("p01_title",      0.95),
                 ("p01_author",     1.05),
-                ("p01_dedication", 1.7853),
+                ("p01_dedication", 1.45),
             ],
             "post": 0.0,
         },
@@ -703,12 +689,11 @@ def main():
 
     yes_words = phrases_out["p15_yes"]["words"]
     yes_word_t = yes_words[-1]["start"] if yes_words else (phrases_out["p15_yes"]["vis_start"] + 0.95)
-    # 3 distinct b'doink beats from Whisper (A/twink pairs at idx 0, 2, 4)
     hero_cues = {
         "badoink_beats": [
             round(badoink_w[0]["start"], 4),
-            round(badoink_w[2]["start"], 4) if len(badoink_w) >= 3 else round(badoink_w[0]["start"] + 0.90, 4),
-            round(badoink_w[4]["start"], 4) if len(badoink_w) >= 5 else round(badoink_w[0]["start"] + 1.80, 4),
+            round(badoink_w[1]["start"], 4) if len(badoink_w) >= 2 else round(badoink_w[0]["start"] + 0.85, 4),
+            round(badoink_w[2]["start"], 4) if len(badoink_w) >= 3 else round(badoink_w[0]["start"] + 1.65, 4),
         ],
         "sp04_right_reveal": round(phrases_out["p04_wait"]["vis_start"] - 0.55, 4),
         "sp08_pop_sfx": round(phrases_out["p08_pop"]["vis_start"] - 0.025, 4),
@@ -720,18 +705,12 @@ def main():
         "sp15_cloud_merge": round(yes_word_t - 0.52, 4),
     }
 
-    takes_locked = {}
-    for k, tname in [
-        ("act1", "act1_t1"),
-        ("act2", "act2_t2"),
-        ("act3", "act3_t1"),
-        ("act4", "act4_t1"),
-        ("pickup_sp02_catch", "pickup_sp02_catch_t1"),
-        ("pickup_sp03_dark_house", "pickup_sp03_dark_house_t2"),
-        ("pickup_sp04_kit", "pickup_sp04_kit_t2"),
-    ]:
-        _, _, meta = load_take(tname)
-        takes_locked[k] = f"{tname} ({meta.get('request_id', '')})"
+    _, _, nar_meta = load_take(NARRATOR_TAKE)
+    _, _, dlg_meta = load_take(DIALOGUE_TAKE)
+    takes_locked = {
+        "narrator": f"{NARRATOR_TAKE} ({nar_meta.get('request_id', '')})",
+        "dialogue": f"{DIALOGUE_TAKE} ({dlg_meta.get('request_id', '')})",
+    }
 
     timing = {
         "fps": FPS,
@@ -765,13 +744,11 @@ def main():
     with open(os.path.join(AUDIO_DIR, "film.vtt"), "w") as f:
         f.write("\n".join(vtt_lines))
 
-    print(f"\n=== MASTER CLOCK LOCKED: {total_dur:.2f}s ({total_dur/60:.2f} min, {total_frames} frames @ {FPS} fps) ===")
+    print(f"\n=== MASTER CLOCK LOCKED (ZERO CROSS-SESSION SPLICES): {total_dur:.2f}s ({total_dur/60:.2f} min, {total_frames} frames @ {FPS} fps) ===")
     for s in scenes_out:
         print(f"  {s['id']:16s}  {s['start']:6.2f} -> {s['end']:6.2f} ({s['dur']:5.2f}s)  [{s['trans_in']['type']:17s}]  {s['title']}")
     print("\n=== MUSIC CUE WINDOWS (D major, 72 BPM) ===")
     print(json.dumps(music_map, indent=2))
-    print("\n=== HERO ANIMATION CUES ===")
-    print(json.dumps(hero_cues, indent=2))
 
 
 if __name__ == "__main__":

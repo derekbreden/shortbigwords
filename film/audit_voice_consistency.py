@@ -32,7 +32,7 @@ from scipy.signal import butter, filtfilt
 SR = 48000
 ROOT = os.path.dirname(os.path.abspath(__file__))
 AUDIO_DIR = os.path.join(ROOT, "out", "audio")
-TAKES_DIR = os.path.join(AUDIO_DIR, "takes_cast")
+TAKES_DIR = os.path.join(AUDIO_DIR, "takes_single")
 AUDIT_DIR = os.path.join(AUDIO_DIR, "audit")
 os.makedirs(AUDIT_DIR, exist_ok=True)
 
@@ -136,6 +136,13 @@ def analyze_clip(seg: np.ndarray, sr: int, speaker: str) -> dict:
     b, a = butter(2, [65.0 / nyq, 900.0 / nyq], btype="band")
     seg_bp = filtfilt(b, a, seg_pad) if len(seg_pad) > 24 else seg_pad
 
+    # Band-energy room-acoustics / mic-distance profile (speaker-appropriate body warmth vs 1-4 kHz room presence)
+    m_all = (freqs >= 80.0) & (freqs <= 10000.0)
+    m_low = (freqs >= 80.0) & (freqs < 250.0) if speaker == "narrator" else (freqs >= 200.0) & (freqs < 550.0)
+    m_mid = (freqs >= 1000.0) & (freqs < 4000.0)
+    frame_low_db = []
+    frame_mid_db = []
+
     for k in np.where(active_mask)[0]:
         fr = seg_pad[k * hop:k * hop + n_fft] * win
         spec = np.abs(rfft(fr))
@@ -144,6 +151,9 @@ def analyze_clip(seg: np.ndarray, sr: int, speaker: str) -> dict:
         m_band = (freqs >= 120.0) & (freqs <= 8000.0)
         cent = float(np.sum(freqs[m_band] * spec[m_band]) / (np.sum(spec[m_band]) + 1e-12))
         frame_cent.append(cent)
+        p_tot = float(np.sum(power[m_all]) + 1e-12)
+        frame_low_db.append(10.0 * math.log10(float(np.sum(power[m_low]) + 1e-12) / p_tot))
+        frame_mid_db.append(10.0 * math.log10(float(np.sum(power[m_mid]) + 1e-12) / p_tot))
 
         # Log-Mel + MFCC (1..20, excluding c0 loudness so embedding tracks TIMBRE not volume!)
         mel_e = np.log(np.dot(_MEL_FB, power) + 1e-10)
@@ -184,6 +194,9 @@ def analyze_clip(seg: np.ndarray, sr: int, speaker: str) -> dict:
         norm = float(np.linalg.norm(vec) + 1e-12)
         emb = (vec / norm).tolist()
 
+    low_med = float(np.median(frame_low_db)) if frame_low_db else 0.0
+    mid_med = float(np.median(frame_mid_db)) if frame_mid_db else 0.0
+
     return {
         "dur": round(len(seg) / sr, 3),
         "active_rms_db": round(active_rms_db, 2),
@@ -191,6 +204,9 @@ def analyze_clip(seg: np.ndarray, sr: int, speaker: str) -> dict:
         "f0_med": round(f0_med, 1),
         "f0_iqr": round(f0_iqr, 1),
         "centroid_hz": round(cent_med, 0),
+        "low_band_db": round(low_med, 1),
+        "mid_band_db": round(mid_med, 1),
+        "room_tilt_db": round(low_med - mid_med, 1),
         "embedding": emb,
     }
 
@@ -218,12 +234,19 @@ def evaluate_phrases(records: list[dict]) -> dict:
         if centroid is not None:
             centroid = centroid / (np.linalg.norm(centroid) + 1e-12)
             centroids[spk] = centroid
+        low_vals = [x["low_band_db"] for x in conv if "low_band_db" in x]
+        mid_vals = [x["mid_band_db"] for x in conv if "mid_band_db" in x]
+        takes_used = sorted({x.get("take", "") for x in items if x.get("take")})
         baselines[spk] = {
             "count": len(items),
+            "takes_used": takes_used,
+            "single_take_ok": len(takes_used) <= 1,
             "median_rms_db": round(float(np.median(rms_vals)), 2) if rms_vals else -99.0,
             "rms_std_db": round(float(np.std(rms_vals)), 2) if rms_vals else 0.0,
             "median_f0_hz": round(float(np.median(f0_vals)), 1) if f0_vals else 0.0,
             "median_centroid_hz": round(float(np.median(cent_vals)), 0) if cent_vals else 0.0,
+            "median_low_db": round(float(np.median(low_vals)), 1) if low_vals else 0.0,
+            "median_mid_db": round(float(np.median(mid_vals)), 1) if mid_vals else 0.0,
         }
 
     # Inter-speaker separation matrix
@@ -274,6 +297,15 @@ def evaluate_phrases(records: list[dict]) -> dict:
             if abs(cent_ratio) > 0.42 and r["dur"] >= 0.65:
                 status = "WARN" if status == "PASS" else status
                 reasons.append(f"timbre_shift({cent_ratio:+.0%})")
+            # Single-session room-acoustics provenance guard (no cross-session pickup splices!)
+            if len(b.get("takes_used", [])) > 1 and r.get("take") and r["take"] != b["takes_used"][0]:
+                status = "FAIL"
+                reasons.append(f"cross_session_splice({r['take']})")
+            low_dev = r.get("low_band_db", 0.0) - b.get("median_low_db", 0.0)
+            mid_dev = r.get("mid_band_db", 0.0) - b.get("median_mid_db", 0.0)
+            if r["dur"] >= 0.90 and (abs(low_dev) > 5.5 or abs(mid_dev) > 5.5):
+                status = "WARN" if status == "PASS" else status
+                reasons.append(f"room_shift(lo={low_dev:+.1f},mid={mid_dev:+.1f}dB)")
             if r["embedding"] is not None:
                 if margin < 0.03 and r["dur"] >= 0.55:
                     status = "FAIL"
@@ -352,12 +384,12 @@ def export_character_reels(audio: np.ndarray, sr: int, phrases: list[dict], out_
 
 
 def score_raw_takes():
-    """Score all recorded act*_t* takes so we can pick the strongest take per Act."""
-    print("=== RAW MULTI-VOICE TAKE SCORING ===")
-    for act in ("1", "2", "3", "4"):
-        print(f"\n--- ACT {act} ---")
+    """Score all whole-script single takes (narrator_t*, dialogue_t*) so we pick the strongest clean take."""
+    print("=== RAW WHOLE-SCRIPT SINGLE-TAKE SCORING ===")
+    for stream in ("narrator", "dialogue"):
+        print(f"\n--- STREAM: {stream} ---")
         for t in (1, 2, 3):
-            name = f"act{act}_t{t}"
+            name = f"{stream}_t{t}"
             meta_p = os.path.join(TAKES_DIR, f"{name}.meta.json")
             wav_p = os.path.join(TAKES_DIR, f"{name}.wav")
             if not os.path.exists(meta_p):
@@ -372,12 +404,12 @@ def score_raw_takes():
                 i0 = int(turn["start"] * sr)
                 i1 = int(turn["end"] * sr)
                 m = analyze_clip(data[i0:i1], sr, turn["speaker"])
-                m.update({"id": turn["id"], "speaker": turn["speaker"], "scene": f"act{act}", "text": turn["text"]})
+                m.update({"id": turn["id"], "speaker": turn["speaker"], "take": name, "scene": stream, "text": turn["text"]})
                 recs.append(m)
             res = evaluate_phrases(recs)
             summ = res["summary"]
             rms_by_spk = {k: f"{v['median_rms_db']:.1f}±{v['rms_std_db']:.1f}" for k, v in res["baselines"].items()}
-            print(f"  {name}: dur={meta['duration']:5.2f}s | PASS={summ['PASS']:2d} WARN={summ['WARN']:2d} FAIL={summ['FAIL']:2d} | RMS={rms_by_spk}")
+            print(f"  {name}: dur={meta['duration']:5.2f}s | words={meta.get('word_count',0):3d} | PASS={summ['PASS']:2d} WARN={summ['WARN']:2d} FAIL={summ['FAIL']:2d} | RMS={rms_by_spk}")
             for r in res["phrases"]:
                 if r["status"] != "PASS":
                     print(f"      [{r['status']}] {r['id']:15s} ({r['speaker']:8s}) RMS={r['active_rms_db']:6.1f} F0={r['f0_med']:5.0f}Hz sim={r['sim_own']:.3f} m={r['sim_margin']:+.3f} -> {', '.join(r['reasons'])}")
@@ -402,6 +434,7 @@ def audit_assembled(wav_name: str = "_v_pol.wav"):
             "id": pid,
             "scene": p["scene"],
             "speaker": p["speaker"],
+            "take": p.get("take", ""),
             "canon": p["canon"],
             "start": p["start"],
             "end": p["end"],
@@ -425,7 +458,11 @@ def audit_assembled(wav_name: str = "_v_pol.wav"):
     print("Summary:", report["summary"])
     print("\nSpeaker Baselines:")
     for spk, b in report["baselines"].items():
-        print(f"  {spk:9s} (n={b['count']:2d}): RMS={b['median_rms_db']:6.2f} dB (std {b['rms_std_db']:.2f}) | F0={b['median_f0_hz']:5.1f} Hz | Centroid={b['median_centroid_hz']:5.0f} Hz")
+        tk = ",".join(b.get("takes_used", [])) or "?"
+        print(
+            f"  {spk:9s} (n={b['count']:2d}, takes={tk}): RMS={b['median_rms_db']:6.2f} dB (std {b['rms_std_db']:.2f}) "
+            f"| F0={b['median_f0_hz']:5.1f} Hz | Room(lo={b['median_low_db']:5.1f},mid={b['median_mid_db']:5.1f} dB)"
+        )
     print("\nInter-Speaker Embedding Cosine Similarity (lower off-diagonal = cleaner separation):")
     for s1, row in report["inter_speaker_cosine"].items():
         print(f"  {s1:9s}: " + "  ".join(f"{s2}={val:.3f}" for s2, val in row.items()))
