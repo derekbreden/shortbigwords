@@ -35,10 +35,6 @@ def font_path(filename: str) -> str:
     return local if os.path.exists(local) else os.path.join(B1_FONTS, filename)
 
 
-def font_uri(filename: str) -> str:
-    return uri(font_path(filename))
-
-
 def folio_pair(left_num: int, right_num: int, section_label: str, dark: bool = False) -> str:
     """Running foot & outer-aligned folios inside the bottom safe zone (y=8.00in)."""
     cls = "folio-bar folio-dark" if dark else "folio-bar"

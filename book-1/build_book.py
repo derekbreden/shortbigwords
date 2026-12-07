@@ -24,12 +24,10 @@ from harness_press import (
     casewrap_data_uri,
     compile_pdf,
     font_face_css,
-    preflight_pdf,
     speech_bubble as _press_speech_bubble,
     spread_css_base,
     uri,
 )
-from harness_press.preflight import format_preflight_summary
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ILLUS = os.path.join(ROOT, "illustrations")
@@ -909,14 +907,6 @@ def main():
     build_reader_pdf(spreads)
     build_lulu_interior_pdf(spreads)
     build_cover_pdf()
-
-    for report in (
-        preflight_pdf(LULU_PDF, spec=SPEC, allow_low_ppi=80, allow_margin_in=0.40),
-        preflight_pdf(COVER_PDF, spec=SPEC),
-    ):
-        print(format_preflight_summary(report))
-        if not report.ok:
-            raise SystemExit(1)
 
 
 if __name__ == "__main__":

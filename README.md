@@ -87,19 +87,24 @@ shortbigwords/
 
 ## Rebuilding the Books, Web Assets & Film
 
-Requires Python 3, [WeasyPrint](https://weasyprint.org/), Pillow, and `pdftoppm` (Poppler) for the books/website; see [`film/README.md`](film/README.md) for the film & YouTube tooling:
+The book and web-asset builders import `harness_press` from [derekbreden/harness](https://github.com/derekbreden/harness) (`craft/print-press`); its `install.sh` puts `press-python` and `craft-press` on `PATH`. They need Homebrew Python 3 with [WeasyPrint](https://weasyprint.org/), Pillow, and pdfplumber, plus Poppler (`pdftoppm`, `pdffonts`, `pdfimages`). See [`film/README.md`](film/README.md) for the film & YouTube tooling:
 
 ```bash
 # 1. Rebuild Book 1 and the How It Was Made companion PDFs into docs/downloads/
-/opt/homebrew/bin/python3 book-1/build_book.py
-/opt/homebrew/bin/python3 making-of/build_making_of.py
+press-python book-1/build_book.py
+press-python making-of/build_making_of.py
 
 # 2. Regenerate WebP spreads, trimmed single pages, thumbnails, and Open Graph card
-/opt/homebrew/bin/python3 scripts/build_web_assets.py
+press-python scripts/build_web_assets.py
 
 # 3. Rebuild the 1080p film (Modal cloud) and YouTube branding/metadata package
 video-python film/build_film.py
 ```
+
+Check a print PDF on demand with `craft-press preflight docs/downloads/<file>.pdf --spec lulu-8.5x8.5-cw-32` (`-cw-40` for the companion). Against the default thresholds the committed interiors report:
+
+- **Book 1:** spread art is 1376×768 px across the 17.25" spread (80 PPI; 35 of 57 image placements are under 150 PPI), and 12 words on pp. 4–5 sit 0.425" from trim.
+- **How It Was Made:** `→ ↓ ✓ ✗` are missing from Lexend and fall back to Arial, Arial Unicode MS, and Hiragino Sans on pp. 9, 11, 12, 14, 28, 29, and 33; four images are under 150 PPI (minimum 135).
 
 ---
 

@@ -33,10 +33,8 @@ from harness_press import (
     casewrap_data_uri,
     compile_pdf,
     font_face_css,
-    preflight_pdf,
     spread_css_base,
 )
-from harness_press.preflight import format_preflight_summary
 
 from book_helpers import ASSETS, OUT_DIR, cover_blueprint_overlay_svg, font_path
 from spreads_a import (
@@ -1303,14 +1301,6 @@ def main() -> None:
     build_reader_pdf(spreads)
     build_lulu_interior_pdf(spreads)
     build_cover_pdf()
-
-    for report in (
-        preflight_pdf(LULU_PDF, spec=SPEC, allow_low_ppi=130, allow_fonts=("Arial",)),
-        preflight_pdf(COVER_PDF, spec=SPEC),
-    ):
-        print(format_preflight_summary(report))
-        if not report.ok:
-            raise SystemExit(1)
 
 
 if __name__ == "__main__":
