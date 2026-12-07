@@ -6,6 +6,8 @@ inline SVG diagrams for "Short Big Words: How It Was Made" (40pp, 8.5"x8.5").
 import html as html_lib
 import os
 
+from harness_press import uri
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(ROOT, ".."))
 ASSETS = os.path.join(ROOT, "assets")
@@ -14,13 +16,6 @@ B1_FONTS = os.path.join(REPO, "book-1", "fonts")
 B1_ILLUS = os.path.join(REPO, "book-1", "illustrations")
 DOCS_ASSETS = os.path.join(REPO, "docs", "assets")
 OUT_DIR = os.path.join(REPO, "docs", "downloads")
-
-
-def uri(folder: str, filename: str) -> str:
-    p = os.path.join(folder, filename)
-    if not os.path.exists(p):
-        raise FileNotFoundError(f"Missing asset: {p}")
-    return f"file://{p}"
 
 
 def asset_uri(filename: str) -> str:
@@ -35,10 +30,13 @@ def docs_asset_uri(filename: str) -> str:
     return uri(DOCS_ASSETS, filename)
 
 
+def font_path(filename: str) -> str:
+    local = os.path.join(FONTS, filename)
+    return local if os.path.exists(local) else os.path.join(B1_FONTS, filename)
+
+
 def font_uri(filename: str) -> str:
-    if os.path.exists(os.path.join(FONTS, filename)):
-        return uri(FONTS, filename)
-    return uri(B1_FONTS, filename)
+    return uri(font_path(filename))
 
 
 def folio_pair(left_num: int, right_num: int, section_label: str, dark: bool = False) -> str:

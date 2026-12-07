@@ -15,7 +15,7 @@ layout into three deliverables in docs/downloads/:
                                                           0.25" spine, direct upload)
 
 Usage:
-    /opt/homebrew/bin/python3 making-of/build_making_of.py
+    press-python making-of/build_making_of.py
 """
 import os
 import sys
@@ -24,9 +24,21 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from weasyprint import HTML
+from harness_press import (
+    LULU_85X85_CW_40,
+    SPINE_SHADOW_COMPACT,
+    build_casewrap_cover_html,
+    build_lulu_interior_html,
+    build_reader_html,
+    casewrap_data_uri,
+    compile_pdf,
+    font_face_css,
+    preflight_pdf,
+    spread_css_base,
+)
+from harness_press.preflight import format_preflight_summary
 
-from book_helpers import ASSETS, OUT_DIR, cover_blueprint_overlay_svg, font_uri
+from book_helpers import ASSETS, OUT_DIR, cover_blueprint_overlay_svg, font_path
 from spreads_a import (
     build_front_cover_inner,
     build_page_01_inner,
@@ -39,60 +51,27 @@ from spreads_b import (
 )
 
 os.makedirs(OUT_DIR, exist_ok=True)
+SPEC = LULU_85X85_CW_40
 READER_PDF = os.path.join(OUT_DIR, "Short_Big_Words_How_It_Was_Made_Reader_Spreads.pdf")
 LULU_PDF = os.path.join(OUT_DIR, "Short_Big_Words_How_It_Was_Made_Lulu_Interior.pdf")
 COVER_PDF = os.path.join(OUT_DIR, "Short_Big_Words_How_It_Was_Made_Cover.pdf")
 
 
 def shared_css() -> str:
+    fonts_css = "".join([
+        font_face_css("Andika", font_path("Andika-Regular.ttf"), weight="400", style="normal"),
+        font_face_css("Andika", font_path("Andika-Bold.ttf"), weight="700", style="normal"),
+        font_face_css("Andika", font_path("Andika-Italic.ttf"), weight="400", style="italic"),
+        font_face_css("Literata", font_path("Literata.ttf"), weight="400 700", style="normal"),
+        font_face_css("Literata", font_path("Literata-Italic.ttf"), weight="400 700", style="italic"),
+        font_face_css("Lexend", font_path("Lexend.ttf"), weight="300 700", style="normal"),
+        font_face_css("JetBrains Mono", font_path("JetBrainsMono-Regular.ttf"), weight="400", style="normal"),
+        font_face_css("JetBrains Mono", font_path("JetBrainsMono-Medium.ttf"), weight="500", style="normal"),
+        font_face_css("JetBrains Mono", font_path("JetBrainsMono-Bold.ttf"), weight="700", style="normal"),
+    ])
     return f"""
-  @font-face {{
-    font-family: 'Andika';
-    src: url('{font_uri("Andika-Regular.ttf")}') format('truetype');
-    font-weight: 400; font-style: normal;
-  }}
-  @font-face {{
-    font-family: 'Andika';
-    src: url('{font_uri("Andika-Bold.ttf")}') format('truetype');
-    font-weight: 700; font-style: normal;
-  }}
-  @font-face {{
-    font-family: 'Andika';
-    src: url('{font_uri("Andika-Italic.ttf")}') format('truetype');
-    font-weight: 400; font-style: italic;
-  }}
-  @font-face {{
-    font-family: 'Literata';
-    src: url('{font_uri("Literata.ttf")}') format('truetype');
-    font-weight: 400 700; font-style: normal;
-  }}
-  @font-face {{
-    font-family: 'Literata';
-    src: url('{font_uri("Literata-Italic.ttf")}') format('truetype');
-    font-weight: 400 700; font-style: italic;
-  }}
-  @font-face {{
-    font-family: 'Lexend';
-    src: url('{font_uri("Lexend.ttf")}') format('truetype');
-    font-weight: 300 700; font-style: normal;
-  }}
-  @font-face {{
-    font-family: 'JetBrains Mono';
-    src: url('{font_uri("JetBrainsMono-Regular.ttf")}') format('truetype');
-    font-weight: 400; font-style: normal;
-  }}
-  @font-face {{
-    font-family: 'JetBrains Mono';
-    src: url('{font_uri("JetBrainsMono-Medium.ttf")}') format('truetype');
-    font-weight: 500; font-style: normal;
-  }}
-  @font-face {{
-    font-family: 'JetBrains Mono';
-    src: url('{font_uri("JetBrainsMono-Bold.ttf")}') format('truetype');
-    font-weight: 700; font-style: normal;
-  }}
-
-  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+{fonts_css}
+{spread_css_base(SPEC)}
   body {{
     font-family: 'Andika', sans-serif;
     color: #141413;
@@ -109,27 +88,6 @@ def shared_css() -> str:
   .blueprint-spread code {{
     background: rgba(156, 201, 240, 0.16);
     color: #F5CA5C;
-  }}
-
-  /* ===== CANONICAL FULL-BLEED CANVASES ===== */
-  .single-canvas {{
-    position: relative;
-    width: 8.75in;
-    height: 8.75in;
-    overflow: hidden;
-  }}
-  .spread-canvas {{
-    position: relative;
-    width: 17.25in;
-    height: 8.75in;
-    overflow: hidden;
-  }}
-  .bg-full {{
-    position: absolute;
-    left: 0; top: 0;
-    width: 100%; height: 100%;
-    object-fit: cover;
-    display: block;
   }}
 
   /* Live safe zones inside 17.25"x8.75" spread (0.125" bleed + 0.50" outer / 0.625" gutter) */
@@ -1265,214 +1223,50 @@ def shared_css() -> str:
 
 
 def build_reader_pdf(spreads: list[tuple[str, str]]) -> None:
-    pages_html = []
-
-    def wrap_single_trimmed(inner: str) -> str:
-        return f"""
-        <section class="r-single-page">
-          <div class="trim-shift-single">{inner}</div>
-        </section>"""
-
-    def wrap_spread_trimmed(inner: str) -> str:
-        return f"""
-        <section class="r-spread-page">
-          <div class="trim-shift-spread">{inner}</div>
-          <div class="spine-shadow"></div>
-        </section>"""
-
-    pages_html.append(wrap_single_trimmed(build_front_cover_inner()))
-    pages_html.append(wrap_single_trimmed(build_page_01_inner()))
-    for _, inner in spreads:
-        pages_html.append(wrap_spread_trimmed(inner))
-    pages_html.append(wrap_single_trimmed(build_page_40_inner()))
-    pages_html.append(wrap_single_trimmed(build_back_cover_inner()))
-
-    assert len(pages_html) == 23, f"Expected 23 reader views, got {len(pages_html)}"
-
-    doc = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>Short Big Words: How It Was Made — Reader Spreads</title>
-<style>
-{shared_css()}
-  @page single {{ size: 8.5in 8.5in; margin: 0; }}
-  @page spread {{ size: 17in 8.5in; margin: 0; }}
-  .r-single-page {{
-    page: single; position: relative; width: 8.5in; height: 8.5in;
-    overflow: hidden; page-break-after: always;
-  }}
-  .r-spread-page {{
-    page: spread; position: relative; width: 17in; height: 8.5in;
-    overflow: hidden; page-break-after: always;
-  }}
-  .r-single-page:last-child, .r-spread-page:last-child {{ page-break-after: auto; }}
-  .trim-shift-single {{
-    position: absolute; left: -0.125in; top: -0.125in; width: 8.75in; height: 8.75in;
-  }}
-  .trim-shift-spread {{
-    position: absolute; left: -0.125in; top: -0.125in; width: 17.25in; height: 8.75in;
-  }}
-  .spine-shadow {{
-    position: absolute; left: 8.43in; top: 0; width: 0.14in; height: 8.5in;
-    background: linear-gradient(90deg, rgba(20,18,15,0) 0%, rgba(20,18,15,0.07) 48%, rgba(20,18,15,0.11) 50%, rgba(20,18,15,0.06) 54%, rgba(20,18,15,0) 100%);
-    pointer-events: none; z-index: 30;
-  }}
-</style>
-</head>
-<body>{"".join(pages_html)}</body>
-</html>"""
-
-    HTML(string=doc, base_url=ROOT).write_pdf(READER_PDF)
-    print(f"Wrote {READER_PDF} ({os.path.getsize(READER_PDF) / (1024*1024):.2f} MB) — 23 views")
+    """Build 23-view trimmed screen Reader Spreads PDF."""
+    doc = build_reader_html(
+        build_front_cover_inner(),
+        build_page_01_inner(),
+        spreads,
+        build_page_40_inner(),
+        build_back_cover_inner(),
+        title="Short Big Words: How It Was Made — Reader Spreads",
+        shared_css=shared_css(),
+        spec=SPEC,
+        spine_shadow_css=SPINE_SHADOW_COMPACT,
+    )
+    size = compile_pdf(doc, READER_PDF, base_url=ROOT)
+    print(f"Wrote {READER_PDF} ({size / (1024*1024):.2f} MB) — 23 views")
 
 
 def build_lulu_interior_pdf(spreads: list[tuple[str, str]]) -> None:
-    pages = [f'<section class="lulu-page">{build_page_01_inner()}</section>']
-    for _, inner in spreads:
-        pages.append(f'<section class="lulu-page"><div class="clip-left">{inner}</div></section>')
-        pages.append(f'<section class="lulu-page"><div class="clip-right">{inner}</div></section>')
-    pages.append(f'<section class="lulu-page">{build_page_40_inner()}</section>')
-
-    assert len(pages) == 40, f"Expected 40 Lulu interior pages, got {len(pages)}"
-
-    doc = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>Short Big Words: How It Was Made — Lulu Press 40pp Interior (8.75x8.75)</title>
-<style>
-{shared_css()}
-  @page {{ size: 8.75in 8.75in; margin: 0; }}
-  .lulu-page {{
-    position: relative; width: 8.75in; height: 8.75in;
-    overflow: hidden; page-break-after: always;
-  }}
-  .lulu-page:last-child {{ page-break-after: auto; }}
-  .clip-left {{ position: absolute; left: 0; top: 0; width: 17.25in; height: 8.75in; }}
-  .clip-right {{ position: absolute; left: -8.5in; top: 0; width: 17.25in; height: 8.75in; }}
-</style>
-</head>
-<body>{"".join(pages)}</body>
-</html>"""
-
-    HTML(string=doc, base_url=ROOT).write_pdf(LULU_PDF)
-    print(f"Wrote {LULU_PDF} ({os.path.getsize(LULU_PDF) / (1024*1024):.2f} MB) — 40 single pages @ 8.75x8.75in")
+    """Build 40-page 8.75"x8.75" full-bleed Lulu Press interior PDF."""
+    doc = build_lulu_interior_html(
+        build_page_01_inner(),
+        spreads,
+        build_page_40_inner(),
+        title="Short Big Words: How It Was Made — Lulu Press 40pp Interior (8.75x8.75)",
+        shared_css=shared_css(),
+        spec=SPEC,
+    )
+    size = compile_pdf(doc, LULU_PDF, base_url=ROOT)
+    print(f"Wrote {LULU_PDF} ({size / (1024*1024):.2f} MB) — 40 single pages @ 8.75x8.75in")
 
 
 def build_cover_pdf() -> None:
-    """
-    Build official 1-page Lulu Press 8.5"x8.5" 40-page Hardcover Casewrap Cover PDF:
-      - Total document size: 19.00" x 10.25" (1368 x 738 pts)
-      - 0.625" casewrap bleed on all 4 sides, 8.75" x 9.00" Back & Front boards, 0.25" seamless spine
-      - Seamlessly extends making_cover_studio_2x.jpg twilight sky + dark meadow across top/bottom/right
-        wrap and cosine-feathers smoothly across the spine into the Back Cover twilight-indigo gradient.
-    """
-    import base64
-    import io
-    import math
-    from PIL import Image
-
-    W, H = 3800, 2050  # 19.00" x 10.25" @ 200 DPI
-    # 1. Back Cover + Spine twilight-indigo gradient (#172540 -> #29395A @ 54% -> #233352)
-    bg = Image.new("RGB", (W, H))
-    bg_px = bg.load()
-    c0, c1, c2 = (23, 37, 64), (41, 57, 90), (35, 51, 82)
-    mid_y = int(H * 0.54)
-    for y in range(H):
-        if y <= mid_y:
-            t = y / max(1, mid_y)
-            col = tuple(int(round(c0[i] * (1 - t) + c1[i] * t)) for i in range(3))
-        else:
-            t = (y - mid_y) / max(1, H - 1 - mid_y)
-            col = tuple(int(round(c1[i] * (1 - t) + c2[i] * t)) for i in range(3))
-        for x in range(W):
-            bg_px[x, y] = col
-
-    # 2. Full-height seamless Front Cover column (1750 x 2050 = 8.75" x 10.25")
-    raw = Image.open(os.path.join(ASSETS, "making_cover_studio_2x.jpg")).convert("RGB")
-    front_sq = raw.resize((1750, 1750), Image.Resampling.LANCZOS)
-
-    front_tall = Image.new("RGB", (1750, H))
-    front_tall.paste(front_sq, (0, 150))
-    # Sample top sky & bottom dark meadow directly from edge strips
-    sq_px = front_sq.load()
-    top_col = sq_px[875, 4]
-    bot_col = sq_px[875, 1745]
-    front_tall.paste(Image.new("RGB", (1750, 150), top_col), (0, 0))
-    front_tall.paste(Image.new("RGB", (1750, 150), bot_col), (0, 1900))
-    ft_px = front_tall.load()
-    for dy in range(28):
-        t = 0.5 - 0.5 * math.cos(math.pi * (dy / 27.0))
-        yt = 150 + dy
-        yb = 1899 - dy
-        for x in range(1750):
-            rt, gt, bt = ft_px[x, yt]
-            ft_px[x, yt] = (
-                int(round(top_col[0] * (1 - t) + rt * t)),
-                int(round(top_col[1] * (1 - t) + gt * t)),
-                int(round(top_col[2] * (1 - t) + bt * t)),
-            )
-            rb, gb, bb = ft_px[x, yb]
-            ft_px[x, yb] = (
-                int(round(bot_col[0] * (1 - t) + rb * t)),
-                int(round(bot_col[1] * (1 - t) + gb * t)),
-                int(round(bot_col[2] * (1 - t) + bb * t)),
-            )
-
-    # Paste main front board (x = 1925..3675) and mirror rightmost 125px into right wrap (3675..3800)
-    bg.paste(front_tall, (1925, 0))
-    right_wrap = front_tall.crop((1750 - 125, 0, 1750, H)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    bg.paste(right_wrap, (3675, 0))
-
-    # Feather left edge seamlessly across spine (x = 1765..1925) into Back Cover twilight-indigo
-    feather_w = 160
-    left_mirror = front_tall.crop((0, 0, feather_w, H)).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    lm_px = left_mirror.load()
-    for dx in range(feather_w):
-        t = 0.5 - 0.5 * math.cos(math.pi * (dx / float(feather_w - 1)))
-        x = 1925 - feather_w + dx
-        for y in range(H):
-            r0, g0, b0 = bg_px[x, y]
-            r1, g1, b1 = lm_px[dx, y]
-            bg_px[x, y] = (
-                int(round(r0 * (1 - t) + r1 * t)),
-                int(round(g0 * (1 - t) + g1 * t)),
-                int(round(b0 * (1 - t) + b1 * t)),
-            )
-
-    buf = io.BytesIO()
-    bg.save(buf, format="JPEG", quality=93, subsampling=0)
-    wrap_uri = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
-
-    doc = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<title>Short Big Words: How It Was Made — Lulu Press Hardcover Casewrap Cover (19x10.25)</title>
-<style>
-{shared_css()}
-  @page {{ size: 19in 10.25in; margin: 0; }}
-  .lulu-casewrap {{
-    position: relative; width: 19in; height: 10.25in;
-    overflow: hidden; background: #172540;
-  }}
-  .cw-bg {{ position: absolute; inset: 0; width: 19in; height: 10.25in; display: block; }}
-  .cw-back {{
-    position: absolute; left: 0.625in; top: 0.75in; width: 8.75in; height: 8.75in;
-  }}
-  .cw-back .back-cover-bg {{ background: transparent; }}
-  .cw-back .back-series-mark {{ top: 6.38in; }}
-  .cw-front {{
-    position: absolute; left: 9.625in; top: 0.75in; width: 8.75in; height: 8.75in;
-  }}
-</style>
-</head>
-<body>
-  <section class="lulu-casewrap">
-    <img class="cw-bg" src="{wrap_uri}"/>
-    <div class="cw-back">{build_back_cover_inner()}</div>
-    <div class="cw-front">
+    """Build 1-page 19.00"x10.25" Lulu Press 40-page Hardcover Casewrap Cover PDF."""
+    wrap_uri = casewrap_data_uri(
+        os.path.join(ASSETS, "making_cover_studio_2x.jpg"),
+        bg_stops=((0.0, (23, 37, 64)), (0.54, (41, 57, 90)), (1.0, (35, 51, 82))),
+        spec=SPEC,
+        dpi=200,
+        vertical_feather_px=28,
+        spine_feather_px=160,
+        right_mirror_px=125,
+        jpeg_quality=93,
+        subsampling=0,
+    )
+    front_html = f"""
       <div class="single-canvas">
         <div class="cover-header">
           <div class="cover-eyebrow">SHORT BIG WORDS &middot; BEHIND BOOK 1</div>
@@ -1484,14 +1278,23 @@ def build_cover_pdf() -> None:
         <div class="cover-blueprint-band">
           {cover_blueprint_overlay_svg()}
         </div>
-      </div>
-    </div>
-  </section>
-</body>
-</html>"""
-
-    HTML(string=doc, base_url=ROOT).write_pdf(COVER_PDF)
-    print(f"Wrote {COVER_PDF} ({os.path.getsize(COVER_PDF) / (1024*1024):.2f} MB) — 1-page 19x10.25in Lulu Hardcover Casewrap")
+      </div>"""
+    cover_extra_css = """
+      .cw-back .back-cover-bg { background: transparent; }
+      .cw-back .back-series-mark { top: 6.38in; }
+    """
+    doc = build_casewrap_cover_html(
+        build_back_cover_inner(),
+        front_html,
+        title="Short Big Words: How It Was Made — Lulu Press Hardcover Casewrap Cover (19x10.25)",
+        shared_css=shared_css(),
+        spec=SPEC,
+        wrap_uri=wrap_uri,
+        background="#172540",
+        extra_css=cover_extra_css,
+    )
+    size = compile_pdf(doc, COVER_PDF, base_url=ROOT)
+    print(f"Wrote {COVER_PDF} ({size / (1024*1024):.2f} MB) — 1-page 19x10.25in Lulu Hardcover Casewrap")
 
 
 def main() -> None:
@@ -1500,6 +1303,14 @@ def main() -> None:
     build_reader_pdf(spreads)
     build_lulu_interior_pdf(spreads)
     build_cover_pdf()
+
+    for report in (
+        preflight_pdf(LULU_PDF, spec=SPEC, allow_low_ppi=130, allow_fonts=("Arial",)),
+        preflight_pdf(COVER_PDF, spec=SPEC),
+    ):
+        print(format_preflight_summary(report))
+        if not report.ok:
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":
