@@ -85,7 +85,7 @@ Draft the complete spread-by-spread manuscript (spoken dialogue, visual staging,
 
 ## Stage 7: Full-Book Visual Proofing, Human Read-Aloud & Publishing
 
-1. Run `visual-proof pdf` (checking trim/bleed/safe/gutter geometry, back-cover barcode zone, embedded fonts, bleed white-slivers, and CMYK TAC coverage) and rasterize **every page** of the Reader Spreads PDF (plus spot-checked solo pages of the Lulu Interior PDF).
+1. Run `visual-proof pdf` on the Reader Spreads PDF with `--trim 8.5x8.5 --bleed 0` and on the Lulu Interior PDF with `--trim 8.5x8.5 --bleed 0.125` (page size against trim + bleed, safe and gutter margins, embedded fonts, bleed white-slivers; add `--cmyk-profile <icc>` for an ink-coverage estimate), and rasterize **every page** of the Reader Spreads PDF (plus spot-checked solo pages of the Lulu Interior PDF).
 2. Visually inspect every rendered page (`read_file` / `visual-proof sheet` & `crops`) against the **Layout Invariant Checklist**:
    - Vertical staircase reading order (`1 → 2 → 3 → 4`, zero horizontal same-color scan traps across the spine)
    - Vocal italics vs. concept bolding (bold/color strictly on synthesis spread & back cover)
