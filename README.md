@@ -50,6 +50,8 @@ Watch the 1080p living-stills narrated read-aloud of Book 1 on [@shortbigwords](
 
 ```text
 shortbigwords/
+├── AGENTS.md                 # Multi-agent entrypoint routing to on-demand project guides
+├── series/                   # Series bible, pedagogy brief, art/print bible & 7-stage book process
 ├── book-1/
 │   ├── build_book.py         # Canonical WeasyPrint builder compiling Book 1's 3 PDFs
 │   ├── fonts/                # Embedded SIL OFL fonts (Andika, Literata, Lexend)
