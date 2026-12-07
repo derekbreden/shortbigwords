@@ -4,3 +4,6 @@ __pycache__/
 *.pyo
 .venv/
 film/out/
+
+# Private unit costs read by craft-shop economics
+shop.costs.json

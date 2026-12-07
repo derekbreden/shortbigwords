@@ -1,5 +1,6 @@
 // Generated from shop.json by craft-shop sync. Do not edit by hand.
 // Edit shop.json and re-run `craft-shop sync shop.json` to flip stock or links.
+// craft-shop-stamp: a33ee6b2e4207749
 const SHOP_CONFIG = {
   "ctaClass": "btn btn-buy btn-full",
   "statusPill": "In Stock",

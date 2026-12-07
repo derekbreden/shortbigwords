@@ -7,11 +7,6 @@
     "statusCopy": "In stock now—orders ship within 3–5 business days via tracked USPS Media Mail. Prefer to print your own?",
     "footnoteLead": "In stock now"
   },
-  "economics": {
-    "stripe_pct": 0.029,
-    "stripe_fixed": 0.30,
-    "min_margin_pct": 20.0
-  },
   "skus": {
     "book-1": {
       "title": "Book 1: It's Getting Dark (32pp 8.5x8.5 Hardcover Casewrap)",
@@ -19,13 +14,7 @@
       "payment_link": "https://buy.stripe.com/00wdRa5Zw09A3KsfRCbV600",
       "cta": "Buy Hardcover — $28",
       "retail_price": 28.00,
-      "customer_ship": 6.00,
-      "costs": {
-        "print_cost": 10.65,
-        "inbound_ship": 1.50,
-        "packaging": 1.50,
-        "outbound_ship": 4.63
-      }
+      "customer_ship": 6.00
     },
     "making-of": {
       "title": "Book 1: How It Was Made (40pp 8.5x8.5 Hardcover Casewrap)",
@@ -33,13 +22,7 @@
       "payment_link": "https://buy.stripe.com/14A8wQ4VsbSi0yg6h2bV601",
       "cta": "Buy Hardcover — $28",
       "retail_price": 28.00,
-      "customer_ship": 6.00,
-      "costs": {
-        "print_cost": 11.25,
-        "inbound_ship": 1.50,
-        "packaging": 1.50,
-        "outbound_ship": 4.63
-      }
+      "customer_ship": 6.00
     },
     "pair": {
       "title": "Book 1 + How It Was Made (Matched Pair, 72pp)",
@@ -47,13 +30,7 @@
       "payment_link": "https://buy.stripe.com/28E4gA5Zw8G6a8QeNybV602",
       "cta": "Buy Matched Pair — $48",
       "retail_price": 48.00,
-      "customer_ship": 6.00,
-      "costs": {
-        "print_cost": 21.90,
-        "inbound_ship": 3.00,
-        "packaging": 1.75,
-        "outbound_ship": 5.38
-      }
+      "customer_ship": 6.00
     }
   }
 }
