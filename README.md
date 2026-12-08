@@ -87,7 +87,7 @@ shortbigwords/
 
 ## Rebuilding the Books, Web Assets & Film
 
-The book and web-asset builders import `harness_press` from [derekbreden/harness](https://github.com/derekbreden/harness) (`craft/print-press`); its `install.sh` puts `press-python` and `craft-press` on `PATH`. They need Homebrew Python 3 with [WeasyPrint](https://weasyprint.org/), Pillow, and pdfplumber, plus Poppler (`pdftoppm`, `pdffonts`, `pdfimages`). See [`film/README.md`](film/README.md) for the film & YouTube tooling:
+The book and web-asset builders import `harness_press` from [derekbreden/harness](https://github.com/derekbreden/harness) (`craft/print-press`); its `install.sh` puts `press-python` and `craft-press` on `PATH`. They need Homebrew Python 3 with [WeasyPrint](https://weasyprint.org/), Pillow, and pdfplumber, plus Poppler (`pdftoppm`, `pdffonts`, `pdfimages`). The film's audio scripts import `harness_audio` from the same repository (`craft/audio-post`); `film/build_film.py` puts its `src` directory on `PYTHONPATH` for them, as the `audio-post` CLI does. See [`film/README.md`](film/README.md) for the film & YouTube tooling:
 
 ```bash
 # 1. Rebuild Book 1 and the How It Was Made companion PDFs into docs/downloads/

@@ -14,7 +14,7 @@ Reproducible 1080p living-stills narrated picture-book film pipeline translating
 | 3. Audio-First Clock | `build_voice_clock.py` | Zero-time-stretch (`1.000x`) monotonic Whisper + dual-threshold RMS-valley sliced voice stems with final-plosive release protection and a hard `<= -48 dBFS` hot-cut assertion (`voice_narrator/pip/kit.wav`, per-speaker loudness calibration, bounded micro-leveling), per-phrase `vis_start` sync, `timing.json`, `.srt`, and `.vtt`. |
 | 3b. Voice Consistency Audit | `audit_voice_consistency.py` | Per-character back-to-back ear reels (`reel_narrator/pip/kit.mp3`), 3-tier age/pitch ladder gate (`F0(narrator) < F0(pip) < F0(kit)`), single-take provenance check (fails any cross-session splice), room-acoustics spectral-tilt check, automated acoustic outlier gate, and CMN speaker-embedding cosine similarity / zero-bleed separation check. |
 | 4. Foley & Score | `generate_sfx.py`, `generate_music.py` | Organic book-turn / bubble-pop / breeze foley (`/v1/sound-generation`) + harmonically unified D-major 72 BPM felt-piano, nylon-guitar, pizzicato & celesta score (`/v1/music`). |
-| 5. Mastering | `master_audio.py` | Per-role broadcast EQ/de-ess (warm baritone polish for Roger; natural ~10-yr boy clarity for Pip; silky warmth + crisp big-word articulation for Kit), shared `-27.5 dB` early-reflection studio room, `-53 dBFS` continuous room tone, peak-aligned page turns & pops, `40–7300 Hz` score band-limit with lookahead ducking, strictly linear constant-gain EBU R128 master (`-16.0 LUFS`, `<= -2.0 dBTP`, zero dynamic AGC pumping), and spectrogram telemetry (`audio_diagnostics.png`). |
+| 5. Mastering | `master_audio.py` | Per-role broadcast EQ/de-ess (warm baritone polish for Roger; natural ~10-yr boy clarity for Pip; silky warmth + crisp big-word articulation for Kit), shared `-27.5 dB` early-reflection studio room, `-53 dBFS` continuous room tone, peak-aligned page turns & pops, `40–7300 Hz` score band-limit with lookahead ducking, constant-gain EBU R128 master (`-8 dB` peak limiter, then one gain to `-16.0 LUFS` under a `-2.0 dBTP` ceiling; zero dynamic AGC pumping), and spectrogram telemetry (`audio_diagnostics.png`). |
 | 6. Cloud 1080p Render & Mux | `modal_render.py` & `render.mjs` (`stage.html`, `stage.js`) | Parallel Modal cloud Playwright Chromium + FFmpeg (`sbw-render`, up to 20 containers @ 4 vCPU / 4 GB RAM) encoding `bt709` H.264 High@L4.1 `CRF 16` segments cached by SHA-256 → local 7s `-c:v copy` stream-copy mux with `AAC 320 kbps` master MP4 (`short-big-words-its-getting-dark.mp4`), sidecar `.srt`/`.vtt`, and `1280×720` thumbnail. |
 | 7. YouTube Branding & Release Package | `youtube_package.py` | Deterministic `800×800` circular-safe Pip & Kit avatar, `2560×1440` TV/desktop/mobile safe-zone banner (`Literata` + `Lexend`), `1280×720` thumbnail, synced `.srt` captions, `metadata.json`/`metadata.txt` with auto-computed `>= 10s`-validated chapter timestamps from `timing.json`, and optional `--browser-mp4` `<50 MiB` `bt709` upload copy (`film/out/youtube/`). |
 
@@ -58,11 +58,16 @@ node film/render.mjs --serve
 
 ## Individual Stage Commands
 
+The four audio scripts (`record_voice.py`, `build_voice_clock.py`, `audit_voice_consistency.py`, `master_audio.py`) are built on `harness_audio`, the shared module behind the `audio-post` CLI in [derekbreden/harness](https://github.com/derekbreden/harness) (`craft/audio-post`). They reach it the way that CLI does: `video-python` with the module's `src` directory on `PYTHONPATH`. `build_film.py` sets that for every stage (override the location with `HARNESS_AUDIO_SRC`); run by hand, set it yourself:
+
 ```bash
+export PYTHONPATH=~/Developer/harness/craft/audio-post/src
+
 # 1. Prepare animation layers and 16:9 plates
 video-python film/prep_layers.py
 
-# 2. Record whole-script single takes via lockbox (never splice isolated pickups)
+# 2. Record whole-script single takes via lockbox (never splice isolated pickups); --dry-run is free
+video-python film/record_voice.py --stream all --takes 3 --dry-run
 lockbox run -e elevenlabs -- video-python film/record_voice.py --stream all --takes 3
 video-python film/audit_voice_consistency.py --mode takes
 
@@ -72,6 +77,7 @@ lockbox run -e elevenlabs -- video-python film/generate_sfx.py
 lockbox run -e elevenlabs -- video-python film/generate_music.py
 video-python film/master_audio.py
 video-python film/audit_voice_consistency.py --mode assembled --wav _v_pol.wav
+audio-post verify film/out/audio/mix-master.wav -o film/out/audio/qa
 
 # 4. Build YouTube avatar, banner, synced chapter metadata, captions, and optional <50 MiB upload MP4
 video-python film/youtube_package.py [--browser-mp4] [--stage-tmp] [--clean-tmp]

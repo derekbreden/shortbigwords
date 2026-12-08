@@ -37,6 +37,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
+# The four audio scripts import harness_audio (derekbreden/harness, craft/audio-post) the way its
+# audio-post CLI does: with the module's src directory on PYTHONPATH.
+HARNESS_AUDIO_SRC = Path(os.environ.get("HARNESS_AUDIO_SRC", str(Path.home() / "Developer/harness/craft/audio-post/src")))
 
 ALL_STAGES = [
     "layers",
@@ -85,6 +88,21 @@ def resolve_modal_python() -> str:
         "Could not locate modal-python (~/.local/bin/modal-python or ~/.local/share/harness/modal-venv/bin/python). "
         "Pass --local to render on this Mac or set SBW_MODAL_PYTHON."
     )
+
+
+AUDIO_STAGES = {"voice", "audit-takes", "clock", "master", "audit"}
+
+
+def stage_env(needs_audio: bool) -> dict[str, str]:
+    """Environment for every stage: the shared audio module's src ahead of any existing PYTHONPATH."""
+    if needs_audio and not (HARNESS_AUDIO_SRC / "harness_audio").is_dir():
+        raise FileNotFoundError(
+            f"harness_audio not found at {HARNESS_AUDIO_SRC}. Clone derekbreden/harness to ~/Developer/harness "
+            "or set HARNESS_AUDIO_SRC to its craft/audio-post/src directory."
+        )
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (str(HARNESS_AUDIO_SRC), env.get("PYTHONPATH", "")) if p)
+    return env
 
 
 def resolve_lockbox() -> str:
@@ -196,10 +214,11 @@ def main() -> int:
                 stages = stages[stages.index(args.from_stage):]
 
     plan = build_stage_commands(args, stages)
+    env = stage_env(needs_audio=not args.dry_run and any(label in AUDIO_STAGES for label, _ in plan))
     for label, cmd in plan:
         print(f"\n==> [{label}] {shlex.join(cmd)}", flush=True)
         if not args.dry_run:
-            subprocess.run(cmd, cwd=REPO, check=True)
+            subprocess.run(cmd, cwd=REPO, check=True, env=env)
 
     print("\nPipeline complete.")
     return 0

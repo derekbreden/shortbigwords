@@ -21,16 +21,18 @@ Architectural Rule (Zero Room-Acoustics Splices):
 If any single line needs redoing, re-record that whole stream (`--stream narrator`
 or `--stream dialogue`) rather than patching a single line from a separate session.
 
+The capture, the Whisper word alignment (modal-whisper) and the per-take provenance come from
+the shared harness_audio recorder; this script holds the cast and the two scripts.
+
 Usage:
+  video-python film/record_voice.py --stream dialogue --dry-run
   lockbox run -e elevenlabs -- video-python film/record_voice.py --stream dialogue --takes 3
 """
 import argparse
-import base64
 import json
 import os
-import shutil
-import subprocess
-import urllib.request
+
+from harness_audio.record import MAX_TAKES, record_script
 
 MODEL_ID = "eleven_v4"
 CAST = {
@@ -51,8 +53,6 @@ CAST = {
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TAKES_DIR = os.path.join(ROOT, "out", "audio", "takes_single")
 os.makedirs(TAKES_DIR, exist_ok=True)
-MODAL_WHISPER = shutil.which("modal-whisper") or os.path.expanduser("~/.local/bin/modal-whisper")
-MLX_WHISPER = os.path.expanduser("~/.local/share/harness/video-venv/bin/mlx_whisper")
 
 # Stream 1: ALL 16 Narrator (Roger) lines in ONE continuous take (1 warm-up line discarded on slice)
 NARRATOR_TURNS = [
@@ -119,117 +119,40 @@ STREAMS = {
 }
 
 
-def run_whisper_align(wav_path: str, out_dir: str) -> None:
-    use_modal = (
-        os.environ.get("HARNESS_WHISPER_BACKEND", "modal").lower() != "local"
-        and MODAL_WHISPER
-        and os.path.exists(MODAL_WHISPER)
-    )
-    if use_modal:
-        cmd = [
-            MODAL_WHISPER, wav_path,
-            "--language", "en",
-            "--word-timestamps", "True",
-            "--condition-on-previous-text", "False",
-            "--temperature", "0",
-            "--output-dir", out_dir,
-            "--output-format", "json",
-        ]
-    else:
-        cmd = [
-            MLX_WHISPER, wav_path,
-            "--model", "mlx-community/whisper-base.en-mlx",
-            "--language", "en",
-            "--word-timestamps", "True",
-            "--condition-on-previous-text", "False",
-            "--temperature", "0",
-            "--output-dir", out_dir,
-            "--output-format", "json",
-        ]
-    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-def record_stream(name: str, turns: list[dict], key: str) -> dict:
-    inputs = [{"voice_id": CAST[t["speaker"]]["voice_id"], "text": t["text"]} for t in turns]
-    payload = {"model_id": MODEL_ID, "inputs": inputs}
-    req = urllib.request.Request(
-        "https://api.elevenlabs.io/v1/text-to-dialogue/with-timestamps?output_format=mp3_44100_192",
-        data=json.dumps(payload).encode(),
-        headers={"xi-api-key": key, "Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=180) as r:
-        req_id = r.headers.get("request-id", "")
-        res = json.loads(r.read())
-
-    b64 = res.get("audio_base64") or res.get("audio_base_64")
-    mp3_bytes = base64.b64decode(b64)
-    mp3_path = os.path.join(TAKES_DIR, f"{name}.mp3")
-    wav_path = os.path.join(TAKES_DIR, f"{name}.wav")
-    with open(mp3_path, "wb") as f:
-        f.write(mp3_bytes)
-
-    subprocess.run(
-        [
-            "ffmpeg", "-y", "-v", "error", "-i", mp3_path,
-            "-af", "aresample=48000:resampler=soxr:precision=28",
-            "-ac", "1", "-c:a", "pcm_f32le", wav_path,
-        ],
-        check=True,
-    )
-
-    run_whisper_align(wav_path, TAKES_DIR)
-
-    with open(os.path.join(TAKES_DIR, f"{name}.json")) as f:
-        wdata = json.load(f)
-    words = [w for seg in wdata.get("segments", []) for w in seg.get("words", [])]
-    transcript = " ".join(seg["text"].strip() for seg in wdata.get("segments", []))
-
-    vsegs = res.get("voice_segments", [])
-    dur = float(vsegs[-1]["end_time_seconds"]) if vsegs else (float(words[-1]["end"]) if words else 0.0)
-    turn_map = [
-        {
-            "index": int(seg["dialogue_input_index"]),
-            "id": turns[int(seg["dialogue_input_index"])]["id"],
-            "speaker": turns[int(seg["dialogue_input_index"])]["speaker"],
-            "voice_id": seg["voice_id"],
-            "text": turns[int(seg["dialogue_input_index"])]["text"],
-            "start": round(float(seg["start_time_seconds"]), 4),
-            "end": round(float(seg["end_time_seconds"]), 4),
-        }
-        for seg in vsegs
-    ]
-
-    meta = {
-        "name": name,
-        "request_id": req_id,
-        "model_id": MODEL_ID,
-        "cast": CAST,
-        "chars": sum(len(t["text"]) for t in turns),
-        "mp3_bytes": len(mp3_bytes),
-        "duration": round(dur, 3),
-        "word_count": len(words),
-        "turns": turn_map,
-        "whisper_text": transcript,
-    }
-    with open(os.path.join(TAKES_DIR, f"{name}.meta.json"), "w") as f:
-        json.dump(meta, f, indent=2)
-    print(f"[{name}] req={req_id}  dur={dur:.2f}s  words={len(words)}  turns={len(turn_map)}/{len(turns)}")
-    print(f"  WHISPER: {transcript}")
-    return meta
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stream", choices=["narrator", "dialogue", "all"], default="all")
     ap.add_argument("--takes", type=int, default=3)
+    ap.add_argument("--allow-extra-takes", action="store_true", help=f"Allow --takes above {MAX_TAKES}; every take bills the whole stream again.")
+    ap.add_argument("--dry-run", action="store_true", help="Print the plan and billable characters without calling ElevenLabs.")
     args = ap.parse_args()
 
-    key = os.environ["ELEVENLABS_API_KEY"]
-    keys = ["narrator", "dialogue"] if args.stream == "all" else [args.stream]
-    for s in keys:
-        for t in range(1, args.takes + 1):
-            record_stream(f"{s}_t{t}", STREAMS[s], key)
+    # The exact script sent to ElevenLabs sits beside the takes and is hashed into provenance.json.
+    script_path = os.path.join(TAKES_DIR, "script.json")
+    with open(script_path, "w") as f:
+        json.dump({"model_id": MODEL_ID, "cast": CAST, "streams": STREAMS}, f, indent=2)
+
+    try:
+        res = record_script(
+            script_path,
+            TAKES_DIR,
+            stream_filter=None if args.stream == "all" else args.stream,
+            takes=args.takes,
+            dry_run=args.dry_run,
+            allow_extra_takes=args.allow_extra_takes,
+        )
+    except ValueError as exc:
+        raise SystemExit(f"record_voice: {exc}")
+    for w in res["warnings"]:
+        print(f"WARNING: {w}")
+    if args.dry_run:
+        print(json.dumps({k: res[k] for k in ("takes_requested", "billable_chars", "streams")}, indent=2))
+        return
+    for meta in res["takes"]:
+        print(f"[{meta['name']}] req={meta['request_id']}  dur={meta['duration_sec']:.2f}s  words={meta['word_count']}  turns={len(meta['turns'])}")
+        print(f"  WHISPER: {meta['whisper_text']}")
+    if any(meta.get("whisper_error") for meta in res["takes"]):
+        raise SystemExit("record_voice: a take was recorded but its word alignment failed (see WARNING above).")
 
 
 if __name__ == "__main__":

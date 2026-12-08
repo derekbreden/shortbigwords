@@ -24,9 +24,24 @@ ZERO time-stretching). Exports:
 import json
 import math
 import os
+import re
 import subprocess
+
 import numpy as np
-from scipy.io import wavfile
+
+from harness_audio.dsp import load_audio_f64, write_wav_f32
+from harness_audio.slicer import (
+    HotCutError,
+    assert_cold_cut,
+    calibrate_clips,
+    find_post_word_silence,
+    find_quiet_cut,
+    measure_active_rms_db,
+    resolve_word_spans,
+    slice_phrases,
+    speech_extent,
+    trim_and_fade,
+)
 
 SR = 48000
 FPS = 30
@@ -53,266 +68,23 @@ _TAKE_CACHE: dict[str, tuple[np.ndarray, list[dict], dict]] = {}
 
 def load_take(name: str) -> tuple[np.ndarray, list[dict], dict]:
     if name not in _TAKE_CACHE:
-        sr, data = wavfile.read(os.path.join(TAKES_DIR, f"{name}.wav"))
-        assert sr == SR, f"Expected {SR}, got {sr}"
-        if data.ndim > 1:
-            data = data.mean(axis=1)
+        data = load_audio_f64(os.path.join(TAKES_DIR, f"{name}.wav"), sr=SR, stereo=False)
         with open(os.path.join(TAKES_DIR, f"{name}.json")) as f:
             wjson = json.load(f)
         words = [w for seg in wjson["segments"] for w in seg.get("words", [])]
         with open(os.path.join(TAKES_DIR, f"{name}.meta.json")) as f:
             meta = json.load(f)
-        _TAKE_CACHE[name] = (data.astype(np.float64), words, meta)
+        _TAKE_CACHE[name] = (data, words, meta)
     return _TAKE_CACHE[name]
 
 
-def find_post_word_silence(audio: np.ndarray, end_i: float, start_next: float) -> int:
-    """
-    Walk forward past end_i (and past any delayed final-plosive /t/ /k/ /p/
-    release burst up to +240ms that is followed by clean silence before
-    start_next) until 12 ms RMS falls below -44 dB rel local peak.
-    """
-    i_s = max(0, int((end_i - 0.18) * SR))
-    i_e = min(len(audio), int((start_next + 0.04) * SR))
-    loc_peak = float(np.max(np.abs(audio[i_s:i_e])) + 1e-9)
-    thresh = loc_peak * (10.0 ** (-44.0 / 20.0))
-    win = int(0.012 * SR)
-    step = int(0.003 * SR)
-    p = max(0, int(end_i * SR))
-    limit = min(len(audio) - win, int((start_next - 0.025) * SR))
-
-    first_quiet = None
-    while p < limit:
-        rms = float(np.sqrt(np.mean(audio[p:p + win] ** 2) + 1e-12))
-        if rms < thresh:
-            first_quiet = p + win // 2
-            break
-        p += step
-    if first_quiet is None:
-        return max(int(end_i * SR), limit)
-
-    # Guard against final voiceless stops ("Wait.", "Dark.") where a 60-180ms
-    # closure gap precedes an audible /t/ or /k/ release burst: if a brief burst
-    # appears within 240ms of end_i AND there is a <= -48 dBFS silence valley
-    # between burst_end and start_next, advance past the release burst so the
-    # final consonant stays attached to the word instead of leaking onto the next turn.
-    plosive_hi = min(limit, int((end_i + 0.26) * SR))
-    burst_end = None
-    q = first_quiet
-    while q < plosive_hi:
-        rms = float(np.sqrt(np.mean(audio[q:q + win] ** 2) + 1e-12))
-        if rms >= thresh:
-            burst_end = q + win
-        q += step
-    if burst_end is not None and burst_end < limit - int(0.030 * SR):
-        # Find minimum 12ms RMS valley between burst_end and limit (distinguishes
-        # a discrete stop release + silence from a next-turn onset glued to start_next).
-        min_post_rms = 1.0
-        r = burst_end + int(0.008 * SR)
-        while r < limit:
-            v = float(np.sqrt(np.mean(audio[r:r + win] ** 2) + 1e-12))
-            if v < min_post_rms:
-                min_post_rms = v
-            r += step
-        if min_post_rms < 10.0 ** (-48.0 / 20.0):
-            return burst_end + int(0.020 * SR)
-    return first_quiet
-
-
-def find_quiet_cut(audio: np.ndarray, t_low: float, t_high: float, prefer: str = "mid") -> int:
-    i0 = max(0, int(round(t_low * SR)))
-    i1 = min(len(audio), int(round(t_high * SR)))
-    if i1 <= i0 + 64:
-        return int(0.5 * (i0 + i1))
-    seg = audio[i0:i1]
-    win = int(0.012 * SR)
-    step = int(0.002 * SR)
-    best_idx = i0 + len(seg) // 2
-    best_val = 1e9
-    for off in range(0, max(1, len(seg) - win), step):
-        rms = float(np.sqrt(np.mean(seg[off:off + win] ** 2) + 1e-12))
-        frac = off / max(1, len(seg) - win)
-        if prefer == "left":
-            bias = 1.0 + 0.15 * frac
-        elif prefer == "right":
-            bias = 1.0 + 0.15 * (1.0 - frac)
-        else:
-            bias = 1.0 + 0.15 * abs(frac - 0.5)
-        if rms * bias < best_val:
-            best_val = rms * bias
-            best_idx = i0 + off + win // 2
-    return best_idx
-
-
-def measure_active_rms_db(seg: np.ndarray) -> float:
-    n_fft = 1024
-    hop = int(0.010 * SR)
-    if len(seg) < n_fft:
-        return 20.0 * math.log10(float(np.sqrt(np.mean(seg ** 2) + 1e-12)))
-    n_f = max(1, (len(seg) - n_fft) // hop + 1)
-    rms = np.array([math.sqrt(float(np.mean(seg[k * hop:k * hop + n_fft] ** 2) + 1e-12)) for k in range(n_f)])
-    mx = float(np.max(rms) + 1e-12)
-    thresh = max(10.0 ** (-48.0 / 20.0), mx * (10.0 ** (-22.0 / 20.0)))
-    mask = rms >= thresh
-    if not np.any(mask):
-        mask = rms >= mx * 0.25
-    return 20.0 * math.log10(float(np.sqrt(np.mean(rms[mask] ** 2) + 1e-12)))
-
-
 def slice_take_phrases(take_name: str, specs: list[dict]) -> dict[str, dict]:
-    """
-    Slice ordered phrases cleanly at acoustic RMS valleys between Whisper word spans
-    with zero-gap recovery and a hard <= -48 dBFS RMS cut-point assertion.
-    """
+    """Slice ordered phrases from one take with the shared slicer; captions keep the film's `canon` key."""
     audio, words, _ = load_take(take_name)
-    n = len(audio)
-    cuts = [max(0, int((float(words[specs[0]["ws"]]["start"]) - 0.20) * SR))]
-    for i in range(len(specs) - 1):
-        if specs[i].get("cut_after_sec") is not None:
-            cut = int(round(specs[i]["cut_after_sec"] * SR))
-        else:
-            end_i = float(words[specs[i]["we"]]["end"])
-            start_next = float(words[specs[i + 1]["ws"]]["start"])
-            if start_next - end_i < 0.08:
-                search_hi = min(len(audio) / SR - 0.05, float(words[specs[i + 1]["ws"]]["end"]) - 0.04)
-                cut = find_quiet_cut(audio, end_i, max(end_i + 0.04, search_hi), prefer="mid")
-            else:
-                true_end_samp = find_post_word_silence(audio, end_i, start_next)
-                true_end_t = true_end_samp / SR
-                if specs[i + 1].get("keep_breath") and (start_next - true_end_t) > 0.12:
-                    cut = find_quiet_cut(audio, true_end_t + 0.015, min(true_end_t + 0.22, start_next - 0.03), prefer="left")
-                else:
-                    t_lo = min(true_end_t + 0.02, start_next - 0.02)
-                    t_hi = max(t_lo + 0.01, start_next - 0.025)
-                    cut = find_quiet_cut(audio, t_lo, t_hi, prefer="mid") if t_hi > t_lo + 0.015 else true_end_samp
-        if not specs[i].get("_skip") and not specs[i + 1].get("_skip"):
-            c_win = audio[max(0, cut - int(0.020 * SR)):min(n, cut + int(0.020 * SR))]
-            c_rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(c_win ** 2)) + 1e-12))
-            if c_rms_db > -48.0 and specs[i].get("cut_after_sec") is None:
-                # Whisper sometimes includes pre-word silence inside the next word's span;
-                # widen valley search through the next word's end to locate the true silence gap.
-                w_lo = float(words[specs[i]["we"]]["end"])
-                w_hi = min(len(audio) / SR - 0.05, float(words[specs[i + 1]["ws"]]["end"]) - 0.04)
-                if w_hi > w_lo + 0.04:
-                    cut = find_quiet_cut(audio, w_lo, w_hi, prefer="mid")
-                    c_win = audio[max(0, cut - int(0.020 * SR)):min(n, cut + int(0.020 * SR))]
-                    c_rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(c_win ** 2)) + 1e-12))
-            assert c_rms_db <= -48.0, (
-                f"Hot cut detected in {take_name} between {specs[i]['id']} and {specs[i+1]['id']} "
-                f"at {cut/SR:.3f}s (RMS={c_rms_db:.1f} dB)"
-            )
-        cuts.append(cut)
-    last_end = specs[-1].get("end_sec")
-    cuts.append(min(n, int(round((last_end if last_end is not None else (float(words[specs[-1]["we"]]["end"]) + 0.55)) * SR))))
-
-    out = {}
-    for i, sp in enumerate(specs):
-        if sp.get("_skip"):
-            continue
-        c0, c1 = cuts[i], cuts[i + 1]
-        if sp.get("start_sec") is not None:
-            c0 = int(round(sp["start_sec"] * SR))
-        if sp.get("end_sec") is not None:
-            c1 = int(round(sp["end_sec"] * SR))
-        if c1 <= c0:
-            c1 = min(n, c0 + int(0.1 * SR))
-        seg = audio[c0:c1].copy()
-        abs_seg = np.abs(seg)
-        peak = float(np.max(abs_seg) + 1e-9)
-        keep_b = sp.get("keep_breath", False)
-        thresh_s = peak * (10.0 ** ((-54.0 if keep_b else -46.0) / 20.0))
-        thresh_e = peak * (10.0 ** (-56.0 / 20.0))
-        above_s = np.where(abs_seg > thresh_s)[0]
-        above_e = np.where(abs_seg > thresh_e)[0]
-        if len(above_s) > 0 and len(above_e) > 0:
-            lead_pad = int((0.055 if keep_b else 0.040) * SR)
-            tail_pad = int(0.145 * SR)
-            trim_s = max(0, int(above_s[0]) - lead_pad)
-            trim_e = min(len(seg), int(above_e[-1]) + tail_pad)
-            seg = seg[trim_s:trim_e]
-            c0 += trim_s
-            c1 = c0 + len(seg)
-        if keep_b:
-            max_lead = int(0.75 * SR)
-            w_samp = int(float(words[sp["ws"]]["start"]) * SR) - c0
-            if w_samp > max_lead:
-                drop = w_samp - max_lead
-                seg = seg[drop:]
-                c0 += drop
-
-        fi = min(int(0.016 * SR), len(seg) // 5)
-        fo = min(int(0.028 * SR), len(seg) // 5)
-        if fi > 1:
-            seg[:fi] *= 0.5 * (1.0 - np.cos(np.pi * np.arange(fi) / fi))
-        if fo > 1:
-            seg[-fo:] *= 0.5 * (1.0 + np.cos(np.pi * np.arange(fo) / fo))
-
-        src_start = c0 / SR
-        rel_words = []
-        for wi in range(sp["ws"], sp["we"] + 1):
-            ws_t = max(0.0, float(words[wi]["start"]) - src_start)
-            we_t = min(len(seg) / SR, max(ws_t + 0.04, float(words[wi]["end"]) - src_start))
-            rel_words.append({"word": words[wi]["word"].strip(), "start": round(ws_t, 4), "end": round(we_t, 4)})
-
-        a_rel = np.abs(seg)
-        ab40 = np.where(a_rel > float(np.max(a_rel) + 1e-9) * (10.0 ** (-40.0 / 20.0)))[0]
-        true_w_off = (int(ab40[0]) / SR) if len(ab40) > 0 else max(0.0, float(words[sp["ws"]]["start"]) - src_start)
-        true_w_end = (int(ab40[-1]) / SR) if len(ab40) > 0 else (len(seg) / SR)
-
-        out[sp["id"]] = {
-            "id": sp["id"],
-            "canon": sp["canon"],
-            "speaker": sp["speaker"],
-            "take": take_name,
-            "clip": seg,
-            "dur": len(seg) / SR,
-            "word_offset": true_w_off,
-            "speech_dur": max(0.08, true_w_end - true_w_off),
-            "rel_words": rel_words,
-            "raw_rms_db": round(measure_active_rms_db(seg), 2),
-        }
-    return out
-
-
-def calibrate_and_level_clips(clips: dict[str, dict], target_anchor_db: float = -21.5):
-    """
-    Match each cast member's conversational median active RMS to `target_anchor_db`,
-    gently tame extreme conversational outliers (beyond +-1.4 dB), and place soft
-    storytelling beats at deliberate offsets.
-    """
-    by_spk: dict[str, list[float]] = {}
-    for pid, c in clips.items():
-        if pid not in SOFT_TARGET_OFFSETS_DB:
-            by_spk.setdefault(c["speaker"], []).append(c["raw_rms_db"])
-
-    spk_gains = {}
-    for spk, vals in by_spk.items():
-        med = float(np.median(vals))
-        spk_gains[spk] = round(target_anchor_db - med, 2)
-        print(f"Speaker nominal calibration: {spk:9s} raw_med={med:6.2f} dB -> gain {spk_gains[spk]:+5.2f} dB")
-
-    for pid, c in clips.items():
-        spk = c["speaker"]
-        base_g = spk_gains[spk]
-        after_spk_db = c["raw_rms_db"] + base_g
-        if pid in SOFT_TARGET_OFFSETS_DB:
-            desired_db = target_anchor_db + SOFT_TARGET_OFFSETS_DB[pid]
-            extra_g = float(np.clip(desired_db - after_spk_db, -4.0, 12.0))
-        else:
-            err = after_spk_db - target_anchor_db
-            if abs(err) <= 1.4:
-                extra_g = 0.0
-            else:
-                target_err = math.copysign(1.4 + 0.25 * (abs(err) - 1.4), err)
-                extra_g = float(np.clip(target_err - err, -5.0, 5.0))
-        total_g_db = base_g + extra_g
-        seg = c["clip"] * (10.0 ** (total_g_db / 20.0))
-        pk = float(np.max(np.abs(seg)) + 1e-9)
-        if pk > 10.0 ** (-3.0 / 20.0):
-            seg *= (10.0 ** (-3.0 / 20.0)) / pk
-        c["clip"] = seg
-        c["applied_gain_db"] = round(total_g_db, 2)
-        c["leveled_rms_db"] = round(measure_active_rms_db(seg), 2)
+    clips = slice_phrases(audio, words, specs, sr=SR, take_name=take_name)
+    for c in clips.values():
+        c["canon"] = c.pop("text")
+    return clips
 
 
 def format_srt_ts(t: float) -> str:
@@ -382,34 +154,16 @@ def slice_dialogue_turns(take_name: str) -> dict[str, dict]:
     # Align each turn sequentially to its exact Whisper word span (immune to
     # cumulative ElevenLabs voice_segments clock drift across 65s takes) and
     # cut every boundary squarely inside a <= -48 dBFS inter-word silence valley.
-    import re
-    def _norm(s: str) -> list[str]:
-        s = re.sub(r"\[[^\]]*\]", " ", s)
-        s = re.sub(r"[^a-zA-Z0-9']+", " ", s).lower().strip()
-        return [w for w in s.split() if w and w != "brrrr"]
-
-    w_norms = [re.sub(r"[^a-z0-9']+", "", w["word"].lower()) for w in words]
-    turn_wspans: list[tuple[int, int]] = []
-    cur = 0
-    for t in turns:
-        toks = _norm(t["text"])
-        first_tok, last_tok = toks[0], toks[-1]
-        # Find start word near cur (allow +-4 slack for contractions/skips)
-        ws = cur
-        for k in range(cur, min(len(w_norms), cur + 6)):
-            if w_norms[k] == first_tok or first_tok.startswith(w_norms[k]) or w_norms[k].startswith(first_tok):
-                ws = k
-                break
-        # Find end word near ws + len(toks) - 1
-        est_we = min(len(w_norms) - 1, ws + max(0, len(toks) - 1))
-        we = est_we
-        for delta in (0, -1, 1, -2, 2, -3, 3):
-            k = est_we + delta
-            if ws <= k < len(w_norms) and (w_norms[k] == last_tok or last_tok.startswith(w_norms[k]) or w_norms[k].startswith(last_tok)):
-                we = k
-                break
-        turn_wspans.append((ws, we))
-        cur = we + 1
+    # Whisper does not transcribe the shivered "Brrrr", so it is left out of the text to align.
+    aligned = resolve_word_spans(words, [
+        {
+            "id": t["id"],
+            "text": re.sub(r"\bbrrrr\b", " ", t["text"], flags=re.IGNORECASE),
+            "warmup": t["id"].startswith("_warmup"),
+        }
+        for t in turns
+    ])
+    turn_wspans = [(int(sp["ws"]), int(sp["we"])) for sp in aligned]
 
     bounds = [max(0, int((float(words[turn_wspans[0][0]]["start"]) - 0.15) * SR))]
     for i in range(len(turns) - 1):
@@ -425,44 +179,19 @@ def slice_dialogue_turns(take_name: str) -> dict[str, dict]:
             t_hi = max(t_lo + 0.01, start_next - 0.02)
             cut = find_quiet_cut(audio, t_lo, t_hi, prefer="mid") if t_hi > t_lo + 0.015 else true_end_samp
         if not turns[i]["id"].startswith("_warmup") and not turns[i + 1]["id"].startswith("_warmup"):
-            c_win = audio[max(0, cut - int(0.020 * SR)):min(n, cut + int(0.020 * SR))]
-            c_rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(c_win ** 2)) + 1e-12))
-            if c_rms_db > -48.0:
+            label = f"{take_name} {turns[i]['id']}->{turns[i + 1]['id']}"
+            try:
+                assert_cold_cut(audio, cut, sr=SR, label=label)
+            except HotCutError:
                 w_hi = min(n / SR - 0.02, float(words[turn_wspans[i + 1][0]]["end"]) - 0.03)
                 cut = find_quiet_cut(audio, end_i, max(end_i + 0.05, w_hi), prefer="mid")
-                c_win = audio[max(0, cut - int(0.020 * SR)):min(n, cut + int(0.020 * SR))]
-                c_rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(c_win ** 2)) + 1e-12))
-            assert c_rms_db <= -48.0, (
-                f"Hot turn cut in {take_name} between {turns[i]['id']} and {turns[i+1]['id']} "
-                f"at {cut/SR:.3f}s (RMS={c_rms_db:.1f} dB)"
-            )
+                assert_cold_cut(audio, cut, sr=SR, label=label)
         bounds.append(cut)
     bounds.append(min(n, int((float(words[turn_wspans[-1][1]]["end"]) + 0.45) * SR)))
 
     def build_clip(pid: str, spk: str, c0: int, c1: int) -> dict:
         canon, keep_b = DIALOGUE_CANON[pid]
-        seg = audio[c0:c1].copy()
-        abs_seg = np.abs(seg)
-        peak = float(np.max(abs_seg) + 1e-9)
-        thresh_s = peak * (10.0 ** ((-54.0 if keep_b else -46.0) / 20.0))
-        thresh_e = peak * (10.0 ** (-56.0 / 20.0))
-        above_s = np.where(abs_seg > thresh_s)[0]
-        above_e = np.where(abs_seg > thresh_e)[0]
-        if len(above_s) > 0 and len(above_e) > 0:
-            lead_pad = int((0.055 if keep_b else 0.040) * SR)
-            tail_pad = int(0.145 * SR)
-            trim_s = max(0, int(above_s[0]) - lead_pad)
-            trim_e = min(len(seg), int(above_e[-1]) + tail_pad)
-            seg = seg[trim_s:trim_e]
-            c0 += trim_s
-            c1 = c0 + len(seg)
-
-        fi = min(int(0.016 * SR), len(seg) // 5)
-        fo = min(int(0.028 * SR), len(seg) // 5)
-        if fi > 1:
-            seg[:fi] *= 0.5 * (1.0 - np.cos(np.pi * np.arange(fi) / fi))
-        if fo > 1:
-            seg[-fo:] *= 0.5 * (1.0 + np.cos(np.pi * np.arange(fo) / fo))
+        seg, c0, c1 = trim_and_fade(audio, c0, c1, keep_breath=keep_b, sr=SR)
 
         src_start = c0 / SR
         src_end = c1 / SR
@@ -474,10 +203,9 @@ def slice_dialogue_turns(take_name: str) -> dict[str, dict]:
                 we_t = min(len(seg) / SR, max(ws_t + 0.04, float(w["end"]) - src_start))
                 rel_words.append({"word": w["word"].strip(), "start": round(ws_t, 4), "end": round(we_t, 4)})
 
-        a_rel = np.abs(seg)
-        ab40 = np.where(a_rel > float(np.max(a_rel) + 1e-9) * (10.0 ** (-40.0 / 20.0)))[0]
-        true_w_off = (int(ab40[0]) / SR) if len(ab40) > 0 else (rel_words[0]["start"] if rel_words else 0.0)
-        true_w_end = (int(ab40[-1]) / SR) if len(ab40) > 0 else (len(seg) / SR)
+        extent = speech_extent(seg, sr=SR)
+        true_w_off = extent[0] if extent else (rel_words[0]["start"] if rel_words else 0.0)
+        true_w_end = extent[1] if extent else (len(seg) / SR)
         return {
             "id": pid,
             "canon": canon,
@@ -488,7 +216,7 @@ def slice_dialogue_turns(take_name: str) -> dict[str, dict]:
             "word_offset": true_w_off,
             "speech_dur": max(0.08, true_w_end - true_w_off),
             "rel_words": rel_words,
-            "raw_rms_db": round(measure_active_rms_db(seg), 2),
+            "raw_rms_db": round(measure_active_rms_db(seg, sr=SR), 2),
         }
 
     def split_after_word(c0: int, c1: int, target_substr: str) -> int:
@@ -506,9 +234,7 @@ def slice_dialogue_turns(take_name: str) -> dict[str, dict]:
             cut = find_quiet_cut(audio, w_end, w_next, prefer="mid")
         else:
             cut = find_quiet_cut(audio, w_end - 0.02, float(t_words[split_idx + 1]["end"]) - 0.04, prefer="mid")
-        c_win = audio[max(0, cut - int(0.020 * SR)):min(n, cut + int(0.020 * SR))]
-        c_rms_db = 20.0 * math.log10(float(np.sqrt(np.mean(c_win ** 2)) + 1e-12))
-        assert c_rms_db <= -42.0, f"Hot internal split after {target_substr!r} at {cut/SR:.3f}s (RMS={c_rms_db:.1f} dB)"
+        assert_cold_cut(audio, cut, sr=SR, max_rms_db=-42.0, label=f"internal split after {target_substr!r}")
         return cut
 
     out: dict[str, dict] = {}
@@ -566,7 +292,9 @@ def main():
     clips.update(dlg)
 
     # Calibrate per-speaker soundstage balance & bounded micro-leveling
-    calibrate_and_level_clips(clips, target_anchor_db=-21.5)
+    spk_gains = calibrate_clips(clips, target_anchor_db=-21.5, soft_offsets_db=SOFT_TARGET_OFFSETS_DB, sr=SR)
+    for spk, gain in spk_gains.items():
+        print(f"Speaker nominal calibration: {spk:9s} raw_med={-21.5 - gain:6.2f} dB -> gain {gain:+5.2f} dB")
 
     # =========================================================================
     # CRITIC-VERIFIED SCENE & PHRASE TIMELINE (Audio-First Master Clock!)
@@ -852,9 +580,9 @@ def main():
 
     voice_wav = os.path.join(AUDIO_DIR, "voice_assembled.wav")
     voice_mp3 = os.path.join(AUDIO_DIR, "voice_assembled.mp3")
-    wavfile.write(voice_wav, SR, np.clip(voice, -0.999, 0.999).astype(np.float32))
+    write_wav_f32(voice_wav, voice, sr=SR)
     for spk, arr in stems.items():
-        wavfile.write(os.path.join(AUDIO_DIR, f"voice_{spk}.wav"), SR, np.clip(arr, -0.999, 0.999).astype(np.float32))
+        write_wav_f32(os.path.join(AUDIO_DIR, f"voice_{spk}.wav"), arr, sr=SR)
     subprocess.run(
         ["ffmpeg", "-y", "-v", "error", "-i", voice_wav, "-c:a", "libmp3lame", "-b:a", "192k", voice_mp3],
         check=True,
