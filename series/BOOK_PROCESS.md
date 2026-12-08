@@ -42,34 +42,52 @@ Select the winning scenario (check with Derek if two finalists pull in meaningfu
 - Spreads 1–15 (pp. 2–31): Dedication/Title, 1-bit visual rule spread, rising spiral/loop, State `0` payoff, earned synthesis spread, State `1` playful callback, warm close
 - Page 32: Quiet colophon (verso)
 - Lock stage geometry, continuous prop tracking, camera-angle variety, and sky/color progression before writing prose.
+- **Classify World-Complexity Tier (honoring *What Runs Every Time*):**
+  - **Tier 0 — Minimalist Open Stage** (e.g., Book 1's open meadow): keep Stages 3–5 lean with zero extra architectural overhead.
+  - **Tier 1 — Multi-Angle Physical / Optical World** (buildings, interior↔exterior cuts, sightline occlusion, reflections, shadows, maps-vs-territory): activates **Critic #4 (Physical-World & Optical Architect)** in Stage 3, **Wave-0 Hero Anchor Chaining** in Stages 4–5, and **same-object strips** in Stage 5.5.
 
 ---
 
-## Stage 3: Manuscript Drafting & 3 Blank-Slate Adversarial Critics
+## Stage 3: Manuscript Drafting & Blank-Slate Adversarial Critics
 
-Draft the complete spread-by-spread manuscript (spoken dialogue, visual staging, thought-cloud/mechanic states, word counts), then send it to **three isolated fresh subagents** (blank slate, no author-chat loyalty) with an explicit mandate to flag **`[BLOCKING]`** defects:
+Draft the complete spread-by-spread manuscript (spoken dialogue, visual staging, thought-cloud/mechanic states, word counts), then send it to **isolated fresh subagents** (blank slate, no author-chat loyalty) with an explicit mandate to flag **`[BLOCKING]`** defects:
 
 1. **Age-3 Read-Aloud & Developmental Tester:** Audits couch bedtime mouthfeel, working-memory load (≤ 20 words/spread), active visual scaffolding during abstract dialogue, choral toddler beats, and 1-bit-per-page onboarding.
 2. **Epistemic & Author-Voice Critic:** Audits every target word's operational boundary, checks for dropped-word semantic leaks (like Book 1's `"didn't imply"` → `"didn't intend to imply"`), checks **1:1 predicate & icon parity** between State `0` and State `1` (preventing Book 1's draft Cocoa-vs-House mismatch), checks agency preservation, and rejects pasted-in billboards or moralizing lines.
 3. **Picture-Book Editorial Director & Staging Choreographer:** Audits spatial left/right continuity, One-Pip/One-Kit-per-panoramic-spread rule, camera variety, recto page-turn valves, Nikolajeva-Scott counterpoint (cutting text that narrates the drawing), and prop continuity.
+4. **Physical-World & Optical Architect *(Tier-1 Books Only)*:** Audits real 3D construction plausibility, straight-line Euclidean optics, and text-to-surface honesty. Produces/signs off:
+   - `book-N/02b_world_blueprint.md` (ONE consistent 3D structure: wall faces, window/door types, roof/porch/terrain grade, per-spread Camera Table, and a verbatim **Material & Surface Lock Table** matching every spoken noun 1:1).
+   - Programmatic scaled `book-N/world_raytrace.png` + `verify_optics.py` proving zero unobstructed rays leak into "hidden" zones and zero cheated blank-void backgrounds.
 
-- **Exit gate:** Zero unresolved `[BLOCKING]` critiques across all three reviewers; total spoken words within working-memory ceiling; zero sidebars or morals.
+- **Exit gate:** Zero unresolved `[BLOCKING]` critiques across all reviewers; total spoken words within working-memory ceiling; zero sidebars or morals; Tier-1 ray-trace assertions passing `0` leaks.
 
 ---
 
-## Stage 4: Art Reference Lock & Spot Icons
+## Stage 4: Art Reference Lock, Spot Icons & Wave-0 Hero Anchors
 
 - Reuse [book-1/illustrations/model_sheet.jpg](../book-1/illustrations/model_sheet.jpg) for Pip & Kit (or lock a fresh 3×2 reference sheet before generating any spread).
+- Audit any new prop/architectural reference sheet explicitly against `02_manuscript.md` and `02b_world_blueprint.md` (never let wall rotations or wrong window/door types enter Stage 5).
 - Generate any standalone thought-cloud / mechanic spot icons first and strip outer paper backgrounds with border-seeded outside-in flood fill (`tolerance=28`) into transparent `*_cut.png` cutouts.
-- **Exit gate:** Visually inspected model sheet and transparent spot icons; zero opaque sticker rectangles inside colored clouds.
+- **Tier-1 Wave-0 Hero Lock:** Generate and visually sign off **Wave-0 Hero Establishing Plates** FIRST — starting with the **widest master exterior/cutaway reveal** (`Hero A`) plus one establishing interior/room hero per distinct camera family (`Hero B/C/...`) — verified directly against `02b_world_blueprint.md` before launching derivative spreads.
+- **Exit gate:** Visually inspected model sheets, transparent spot icons, and (for Tier-1) blueprint-verified Wave-0 Hero plates.
 
 ---
 
-## Stage 5: Illustration Generation & Consistency QA
+## Stage 5: Anchor-Chained Illustration Generation & Local QA
 
-- Generate cover, half-title, title plate, and all story spreads anchored directly to the locked model sheet (using separate `1:1` panels for any split-beat spreads).
+- **Never fire disconnected parallel batches for a Tier-1 architectural world.** Anchor every Wave-1 derivative spread and close-up directly to BOTH `model_sheet.jpg` AND its specific **Wave-0 Hero plate(s)** plus the verbatim **Material & Surface Lock** block.
 - Prompt every plate explicitly for **zero text, zero bubbles, zero clouds, zero borders**, uniform `#232220` ink weight, deadpan dot-eyes (no arched eyebrows), and 55–65% open upper sky.
-- **Inspect EVERY single generated image visually** (`read_file`); regenerate any plate with character drift, leaked letters, extra hair tufts, sly eyebrows, or crowded skies.
+- Inspect every generated image locally (`read_file`) for render glitches (character drift, leaked letters, missing limbs, sly eyebrows, crowded skies). Local per-plate QA is necessary, **not** sufficient — cross-spread continuity is gated in Stage 5.5.
+
+---
+
+## Stage 5.5: Blank-Slate Cross-Spread Visual Continuity & Physics Audit *(Before Typesetting)*
+
+Before authoring `build_book.py`, assemble ONE full-book contact sheet of all raw plates via `visual-proof sheet` — plus **same-object comparison strips** (`exteriors`, `windows/doors`, `companion/props`) for Tier-1 books — and send them with `02_manuscript.md` (+ `02b_world_blueprint.md` & `world_raytrace.png`) to a **fresh blank-slate Continuity & Physics Auditor**:
+- Checks invariant architecture across distant spreads (doors, window frames, posts, roofs, stair steps/Z-order, wall orientation, ground surfaces).
+- Checks physical/optical honesty (zero cheated blank voids, zero weather piercing shelter, zero light beams piercing solid roofs or recoloring locked coats, zero occluded objects visible in horizontal sightlines).
+- Checks 1:1 literal truth between spoken nouns (`"dry dirt"`, `"concrete"`, `"porch"`) and drawn pixels.
+- **Exit gate:** `0 [BLOCKING]` findings in `book-N/05_visual_continuity_audit.md` (regenerate drifted plates chained to their Wave-0 Hero and re-verify).
 
 ---
 
@@ -93,5 +111,7 @@ Draft the complete spread-by-spread manuscript (spoken dialogue, visual staging,
    - Crisp bubble-tail aim clear of caps, hair tufts, faces, and cloud trails
    - Crisp night-sky thought-cloud contrast
    - Every text element inside `0.50"` outer / `0.625"` gutter safe margins
-3. Present visual proofs to Derek for his **human read-aloud pass** and apply his catches book-wide.
-4. Only after Derek signs off: extend `scripts/build_web_assets.py` (via `press-python`), `shop.json` (via `craft-shop`), and `docs/` for the new book on `shortbigwords.com`, update `README.md` and `SERIES_BIBLE.md`, and optionally run the Lulu hardcover + `film/` release pipelines.
+   - Geometric alignment of any vector spatial overlays (view frames, ray lines, optically constrained sky elements) with drawn eyes, openings, and physical occluders — gated by code assertions in `build_book.py` where applicable
+3. **Post-Build Whole-Stack Veto Review:** Send the rendered full-book pages to an isolated blank-slate evaluator with explicit authority to challenge **the whole stack** (architecture, visual mechanic, story beats, continuity) even after plates and PDFs are built — zero sunk-cost loyalty; pivot or tear down if a structural flaw appears only in the assembled book.
+4. Present visual proofs to Derek for his **human read-aloud pass** and apply his catches book-wide.
+5. Only after Derek signs off: extend `scripts/build_web_assets.py` (via `press-python`), `shop.json` (via `craft-shop`), and `docs/` for the new book on `shortbigwords.com`, update `README.md` and `SERIES_BIBLE.md`, and optionally run the Lulu hardcover + `film/` release pipelines.

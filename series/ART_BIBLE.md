@@ -12,7 +12,7 @@ Visual continuity, vector/raster architecture, layout invariants, and print spec
 - **Negative Space:** Reserve **55–65% open uncluttered sky/paper** in the upper region of every spread so vector bubbles and thought clouds sit cleanly clear of heads, props, and horizons.
 - **Strict Raster/Vector Split:**
   - **Generated raster art (`illustrations/`) contains ZERO text, ZERO letters/numbers, ZERO speech bubbles, ZERO thought clouds, and ZERO borders.**
-  - **Code (`build_book.py`) renders 100% of typography, speech bubbles, tails, scalloped dashed thought clouds, `?`, `POP!` bursts, and arrows as crisp vector SVG/HTML.**
+  - **Code (`build_book.py`) renders 100% of typography, speech bubbles, tails, scalloped dashed thought clouds, `?`, `POP!` bursts, arrows, and any optically constrained vector sky/sightline geometry (gated by programmatic geometry assertions).**
   - **Spot icons for thought clouds:** Generate standalone square illustrations on plain light paper, then strip only the outer background via **border-seeded outside-in BFS flood fill** (`tolerance=28`, white interior shapes protected by ink walls) into transparent `*_cut.png` assets.
 
 ---
@@ -40,6 +40,13 @@ Locked reference: [book-1/illustrations/model_sheet.jpg](../book-1/illustrations
 - **Kit (Stage Right):** Warm terracotta knit scarf (`#B85233`) with one short trailing end + single-stroke charcoal hair tuft; bouncier curious posture.
 - **One-Per-Spread Rule:** Never clone a character twice on the same panoramic spread. When a spread requires a before/after time beat (like Book 1 Spreads 4 and 10), split the canvas into **two distinct `1:1` single-page vignettes** (`half-left` / `half-right`).
 - **Spatial & Prop Continuity:** Lock left/right character sides and recurring landmark orientation across the entire book; track recurring props (e.g., Book 1's playground ball) continuously from Page 1 through the closing spread. Vary camera framing across spreads (wide, medium, crouching, nose-to-nose close-up, low ground angle, extreme close-up, high-sky panorama) so no two adjacent spreads feel like flat talking heads.
+
+### 3b. Recurring Architecture, Projection & Physical Honesty (Tier-1 Worlds)
+
+- **Pure Flat Orthographic 2D Lock:** Keep multi-room and exterior/interior spreads in pure flat unshaded 2D elevation/cross-section (vertical mullions, horizontal floors/sills, zero mixed 3/4 receding rooms colliding with flat exterior elevations or 2D vector overlays).
+- **One Real 3D World & Zero Optical Cheats:** Every window, door, post, roof pitch, stair step, and ground material must project one consistent real building across every spread. Never erase inconvenient backgrounds into blank cream void, never draw rain on a sheltered porch door, never let light beams pierce solid roofs, and never let an "occluded" object dip into an unobstructed sightline. Fix the architecture in the blueprint — never fake the rendering.
+- **Material Lock & Lighting Invariance:** Lock recurring surface materials in a verbatim table matching spoken nouns 1:1; translucent lighting effects (sunbeams, mist, shadows) must sit behind or softly around locked character/companion coats without recoloring them.
+- **Hero-First Reference Chaining:** Lock the widest master exterior/cutaway plate FIRST and pass it as a mandatory visual reference into every subsequent exterior, interior, and close-up generation batch.
 
 ---
 
