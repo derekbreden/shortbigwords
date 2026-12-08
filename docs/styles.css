@@ -294,6 +294,39 @@ button, input {
   color: rgba(250, 246, 238, 0.68);
 }
 
+.hero-new-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 7px 14px 7px 8px;
+  border-radius: 999px;
+  background: rgba(250, 246, 238, 0.08);
+  border: 1px solid rgba(242, 193, 78, 0.34);
+  color: var(--paper);
+  font-family: var(--font-label);
+  font-size: 0.84rem;
+  text-decoration: none;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.hero-new-pill:hover {
+  background: rgba(250, 246, 238, 0.14);
+  border-color: var(--gold);
+  transform: translateY(-1px);
+}
+
+.hero-new-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--twilight-deep);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
 /* Tactile Hardcover Book Object */
 .hero-book-wrap {
   position: relative;
@@ -369,6 +402,20 @@ button, input {
 
 .hero-companion {
   background: linear-gradient(180deg, #172540 0%, #223354 70%, #293C62 100%);
+}
+
+.hero-book2 {
+  background: linear-gradient(180deg, #3D5672 0%, #4A6584 55%, #557292 100%);
+}
+
+.inline-link-light {
+  color: #F8D882;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.inline-link-light:hover {
+  color: #FAF6EE;
 }
 
 .companion-back-bar {
@@ -1569,7 +1616,7 @@ button, input {
 
 .buy-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px;
 }
 

@@ -34,10 +34,15 @@ The creative spine, voice guardrails, continuity status, and philosophical idea 
   - **Seed sentence:** *"I ask to clarify because I don't assume to know if you intend to imply."*
   - **Cast:** **Pip** (slate-blue knit beanie, always left) and **Kit** (warm terracotta scarf + single hair tuft, always right).
   - **Visual mechanic:** Solid speech bubbles vs. dashed color-coded thought clouds, resolving into a merged sage-gold cloud when both minds align.
+- **Book 2 — *From Here*** *(Locked & Published)*
+  - **Word circuit:** `here · see · view · same · whole`
+  - **Seed sentence:** *"Same place—one view from here isn't the whole, so I move to see more."*
+  - **Cast:** **Pip** (slate-blue knit beanie), **Kit** (warm terracotta scarf + single hair tuft), and a dry charcoal-black cat under the deep wrap-around porch roof.
+  - **Visual mechanic:** Solid speech bubbles + dashed color-coded thought clouds carried forward from Book 1, paired with soft color-tinted **sightline cones** from each character's eye onto the single physical house/porch/yard they share.
 
 ### Uncommitted Placeholders (Do Not Treat as Locked Specs)
-- The **Book 2–4 roadmap cards** currently displayed on `shortbigwords.com` (*Expectation & Testing*, *Goals & Time-Scales*, *Maps & Reality*) are **tentative exploratory placeholders**, not author-locked specifications.
-- Never start drafting Book 2 (or later volumes) from the website cards alone—wait for Derek to choose the concept, word set, cast continuity, and guardrails first.
+- The **Book 3–4 roadmap cards** currently displayed on `shortbigwords.com` (*Expectation & Testing*, *Goals & Time-Scales*) are **tentative exploratory placeholders**, not author-locked specifications.
+- Never start drafting Book 3 (or later volumes) from the website cards alone—wait for Derek to choose the concept, word set, cast continuity, and guardrails first.
 
 ---
 
