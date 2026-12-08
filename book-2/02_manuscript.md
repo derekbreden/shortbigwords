@@ -19,7 +19,7 @@
 ---
 
 ### Spread 2 (Pages 4–5) — 1-Bit Visual Rule (`sp02_shared_table.jpg`, ONE Single Panoramic `16:9` Shared Table)
-- **Visual:** ONE wide tall warm wooden table spanning cleanly across the spread (`x = 22%–78%`, zero faces/objects on `50%` spine). Blue ceramic cup on top; Book 1 white baseball-seam ball on the floor underneath. Pip stands at the left edge eyeing the cup; Kit sits cross-legged underneath the right half eyeing the ball, with Kit's speech bubble tucked right underneath the tabletop.
+- **Visual:** ONE wide tall warm wooden table spanning cleanly across the spread (`x = 22%–78%`, zero faces/objects on `50%` spine). Blue ceramic cup on top; sage-striped play ball on the floor underneath. Pip stands at the left edge eyeing the cup; Kit lies playfully on his tummy underneath the right half eyeing the ball, with Kit's speech bubble tucked right underneath the tabletop.
 - **Left (Pip, above table):** `"From here, I see a cup."` · Bottom whisper: `Same table.`
 - **Right (Kit, under table):** `"From here, I see a ball."` · Bottom whisper: `Two views.`
 
@@ -28,7 +28,7 @@
 - **Left (Pip):** `"Look! It’s wet out."`
 - **Right (Kit):** `"No. It’s dry."`
 
-### Spread 4 (Pages 8–9) — Escalation Close-Up (`sp04_left_w1_close.jpg` + `sp04_right_w2_close.jpg`)
+### Spread 4 (Pages 8–9) — Escalation Close-Up (`sp04_closeup_pair.jpg`)
 - **Left (Pip + blue rain thought cloud trailing cleanly to Pip's head):** `"Dry? Look again!"`
 - **Right (Kit + terracotta dry-stone cat thought cloud trailing cleanly to Kit's head; outside `Window B`, L-shaped warm vertical-cedar fence corner wraps both back and right patio edges behind the paw-licking charcoal cat!):** `"Still dry! Not one drop!"`
 
@@ -54,8 +54,8 @@
 
 ### Spread 9 (Pages 18–19) — Swapped Rooms Confusion (`sp09_hallway_swapped.jpg`)
 - **Visual:** Pixel-identical enclosed two-room interior: Kit points back at pouring `Window A-West`, Pip gestures in disbelief at dry `Window B`; outside `Window B`, the charcoal cat sits completely deadpan staring forward!
-- **Left (Kit):** `"It IS wet!"`
-- **Right (Pip, upper):** `"It IS dry!"`
+- **Left (Kit):** `"It *is* wet!"`
+- **Right (Pip, upper):** `"It *is* dry!"`
 - **Right (Pip, lower):** `"How can it be both?!"`
 
 ### Spread 10 (Pages 20–21) — True-3D Room B Anchored Front Door (`sp10_solid_door.jpg`, Facing South From Inside)

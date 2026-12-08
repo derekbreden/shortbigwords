@@ -390,7 +390,10 @@ def build_spreads() -> list[tuple[str, str]]:
 
     # --- SPREAD 1 (pp. 2–3): Dedication & Copyright (L) + Full Title Page (R) ---
     sp01 = f"""
-    <div class="spread-canvas" style="background:#FAF6EE;">
+    <div class="spread-canvas" style="background:#FBF6E9;">
+      <div class="half-pane half-left">
+        <img class="bg-full" src="{img_uri('paper_cream_tile.jpg')}" style="object-position: center center;"/>
+      </div>
       <div class="half-pane half-right">
         <img class="bg-full" src="{img_uri('p03_title_game.jpg')}" style="object-position: center bottom;"/>
       </div>
@@ -418,11 +421,11 @@ def build_spreads() -> list[tuple[str, str]]:
     # whisper captions sit generously centered inside the 1.66" warm pale floor band below the floor line!
     sp02 = f"""
     <div class="spread-canvas" style="background:#FAF6EE;">
-      <img class="bg-full" src="{img_uri('sp02_shared_table.jpg')}" style="object-position: center 22%;"/>
-      {speech_bubble("From here, I see a cup.", "pip", 1.15, 0.98, max_w_in=4.55, tail="down-center", tail_x_in=2.95, font_pt=21.0)}
-      {speech_bubble("From here,\nI see a ball.", "kit", 9.18, 4.65, max_w_in=2.45, tail="right", font_pt=19.0)}
-      <div class="whisper-cap" style="left:1.35in; bottom:0.78in; font-size:15.5pt;">Same table.</div>
-      <div class="whisper-cap" style="right:1.35in; bottom:0.78in; text-align:right; font-size:15.5pt;">Two views.</div>
+      <img class="bg-full" src="{img_uri('sp02_shared_table.jpg')}" style="object-position: center 48%;"/>
+      {speech_bubble("From here, I see a cup.", "pip", 1.25, 0.92, max_w_in=4.55, tail="down-center", tail_x_in=3.10, font_pt=21.0)}
+      {speech_bubble("From here,\nI see a ball.", "kit", 13.18, 4.82, max_w_in=1.98, tail="left", font_pt=16.8)}
+      <div class="whisper-cap" style="left:1.35in; bottom:0.72in; font-size:15.5pt;">Same table.</div>
+      <div class="whisper-cap" style="right:1.35in; bottom:0.72in; text-align:right; font-size:15.5pt;">Two views.</div>
     </div>"""
     spreads.append(("sp02", sp02))
 
@@ -438,16 +441,11 @@ def build_spreads() -> list[tuple[str, str]]:
     # --- SPREAD 4 (pp. 8–9): Escalation Close-Up + Thought Clouds Trailing Directly to Heads! ---
     sp04 = f"""
     <div class="spread-canvas" style="background:#FAF6EE;">
-      <div class="half-pane half-left">
-        <img class="bg-full" src="{img_uri('sp04_left_w1_close.jpg')}" style="object-position: center bottom;"/>
-      </div>
-      <div class="half-pane half-right">
-        <img class="bg-full" src="{img_uri('sp04_right_w2_close.jpg')}" style="object-position: center bottom;"/>
-      </div>
-      {speech_bubble("Dry? Look again!", "pip", 4.45, 0.88, max_w_in=3.45, tail="down-left", tail_x_in=5.55, font_pt=20.0)}
-      {thought_cloud("pip", 5.25, 2.08, w_in=2.60, h_in=1.72, icon_file="icon_wet_rain_cut.png", icon_scale=0.68, trail="down-center")}
-      {speech_bubble("Still dry! Not one drop!", "kit", 9.35, 0.88, max_w_in=3.85, tail="down-right", tail_x_in=11.95, font_pt=19.5)}
-      {thought_cloud("kit", 9.40, 2.08, w_in=2.68, h_in=1.72, icon_file="icon_dry_cat_cut.png", icon_scale=0.68, trail="down-center")}
+      <img class="bg-full" src="{img_uri('sp04_closeup_pair.jpg')}" style="object-position: center 72%;"/>
+      {speech_bubble("Dry? Look again!", "pip", 4.10, 0.62, max_w_in=3.45, tail="down-center", tail_x_in=5.55, font_pt=20.0)}
+      {thought_cloud("pip", 5.55, 1.56, w_in=2.45, h_in=1.58, icon_file="icon_wet_rain_cut.png", icon_scale=0.65, trail="down-center")}
+      {speech_bubble("Still dry! Not one drop!", "kit", 9.65, 0.62, max_w_in=3.85, tail="down-center", tail_x_in=11.45, font_pt=19.5)}
+      {thought_cloud("kit", 9.15, 1.56, w_in=2.48, h_in=1.58, icon_file="icon_dry_cat_cut.png", icon_scale=0.65, trail="down-center")}
     </div>"""
     spreads.append(("sp04", sp04))
 
@@ -467,17 +465,17 @@ def build_spreads() -> list[tuple[str, str]]:
     <div class="spread-canvas" style="background:#FAF6EE;">
       <img class="bg-full" src="{img_uri('sp06_doorway_trade.jpg')}" style="object-position: center 50%;"/>
       {speech_bubble("Come look here!", "pip", 3.55, 1.15, max_w_in=3.65, tail="down-center", tail_x_in=5.38, font_pt=21.0)}
-      {speech_bubble("No—come look *here*!", "kit", 10.95, 0.48, max_w_in=4.35, tail="none", font_pt=20.8)}
-      {speech_bubble("Wait—let’s trade!", "kit", 11.35, 1.50, max_w_in=3.85, tail="down-center", tail_x_in=13.20, font_pt=21.0)}
+      {speech_bubble("No—come look *here*!", "kit", 11.15, 0.56, max_w_in=4.35, tail="none", font_pt=20.5)}
+      {speech_bubble("Wait—let’s trade!", "kit", 11.55, 1.48, max_w_in=3.85, tail="down-center", tail_x_in=13.20, font_pt=20.5)}
     </div>"""
     spreads.append(("sp06", sp06))
 
     # --- SPREAD 7 (pp. 14–15): Kinetic Doorway Crossing Sprint (Neutral Charcoal Ink SFX!) ---
     sp07 = f"""
     <div class="spread-canvas" style="background:#FAF6EE;">
-      <img class="bg-full" src="{img_uri('sp07_doorway_cross.jpg')}" style="object-position: center 50%;"/>
-      <div class="kinetic-cap" style="left:5.55in; top:3.15in;">Tap-tap-tap!</div>
-      <div class="kinetic-cap" style="left:10.45in; top:3.15in;">Whoosh!</div>
+      <img class="bg-full" src="{img_uri('sp07_doorway_cross.jpg')}" style="object-position: center 78%;"/>
+      <div class="kinetic-cap" style="left:5.55in; top:2.85in;">Tap-tap-tap!</div>
+      <div class="kinetic-cap" style="left:10.45in; top:2.85in;">Whoosh!</div>
     </div>"""
     spreads.append(("sp07", sp07))
 
@@ -494,8 +492,8 @@ def build_spreads() -> list[tuple[str, str]]:
     sp09 = f"""
     <div class="spread-canvas" style="background:#FAF6EE;">
       <img class="bg-full" src="{img_uri('sp09_hallway_swapped.jpg')}" style="object-position: center 50%;"/>
-      {speech_bubble("It IS wet!", "kit", 3.35, 2.05, max_w_in=2.55, tail="down-center", tail_x_in=4.55, font_pt=21.0)}
-      {speech_bubble("It IS dry!", "pip", 10.65, 1.50, max_w_in=2.45, tail="none", font_pt=21.0)}
+      {speech_bubble("It *is* wet!", "kit", 3.35, 2.05, max_w_in=2.55, tail="down-center", tail_x_in=4.55, font_pt=21.0)}
+      {speech_bubble("It *is* dry!", "pip", 10.65, 1.50, max_w_in=2.45, tail="none", font_pt=21.0)}
       {speech_bubble("How can it\nbe both?!", "pip", 10.55, 2.62, max_w_in=2.60, tail="down-center", tail_x_in=11.85, font_pt=20.0)}
     </div>"""
     spreads.append(("sp09", sp09))
@@ -514,18 +512,18 @@ def build_spreads() -> list[tuple[str, str]]:
     <div class="spread-canvas" style="background:#DCE4EB;">
       <img class="bg-full" src="{img_uri('sp11_cutaway_whole.jpg')}" style="object-position: center 62%;"/>
       {merged_dual_cloud(0.85, 0.55, w_in=3.85, h_in=1.92)}
-      {speech_bubble("Same yard. Same rain.", "pip", 9.35, 0.52, max_w_in=4.45, tail="down-left", tail_x_in=10.24, font_pt=20.0)}
-      {speech_bubble("Two views—one whole yard!", "kit", 10.95, 1.58, max_w_in=5.35, tail="down-left", tail_x_in=11.65, font_pt=20.0)}
+      {speech_bubble("Same yard. Same rain.", "pip", 9.25, 0.64, max_w_in=4.25, tail="down-center", tail_x_in=10.20, font_pt=19.8)}
+      {speech_bubble("Two views—one whole yard!", "kit", 10.65, 1.82, max_w_in=5.10, tail="down-left", tail_x_in=11.45, font_pt=19.8)}
     </div>"""
     spreads.append(("sp11", sp11))
 
-    # --- SPREAD 12 (pp. 24–25): Locked-Tripod Drip-Line Payoff (Pip DRY Reaching Left Across Drip Line!) ---
+    # --- SPREAD 12 (pp. 24–25): Locked-Tripod Drip-Line Payoff (Pip DRY Pointing at Drip Line!) ---
     sp12 = f"""
     <div class="spread-canvas" style="background:#DCE4EB;">
       <img class="bg-full" src="{img_uri('sp12_eave_dripline.jpg')}" style="object-position: center 62%;"/>
-      {speech_bubble("Wet there.", "pip", 5.55, 2.25, max_w_in=2.40, tail="down-right", tail_x_in=7.35, font_pt=20.0)}
-      {speech_bubble("Dry here.", "kit", 10.15, 0.55, max_w_in=2.45, tail="none", font_pt=20.2)}
-      {speech_bubble("Right next to each other!", "kit", 9.55, 1.58, max_w_in=4.65, tail="down-center", tail_x_in=11.15, font_pt=19.8)}
+      {speech_bubble("Wet there.", "pip", 9.20, 0.64, max_w_in=2.35, tail="down-center", tail_x_in=10.15, font_pt=19.8)}
+      {speech_bubble("Dry here.", "kit", 11.75, 0.64, max_w_in=2.40, tail="none", font_pt=19.8)}
+      {speech_bubble("Right next to each other!", "kit", 11.00, 1.66, max_w_in=4.65, tail="down-center", tail_x_in=11.60, font_pt=19.4)}
     </div>"""
     spreads.append(("sp12", sp12))
 
@@ -533,9 +531,9 @@ def build_spreads() -> list[tuple[str, str]]:
     sp13 = f"""
     <div class="spread-canvas" style="background:#E6EEF4;">
       <img class="bg-full" src="{img_uri('sp13_eave_clearing.jpg')}" style="object-position: center 62%;"/>
-      {speech_bubble("Same place—one view from here isn’t the whole,", "kit", 9.35, 0.52, max_w_in=7.10, tail="none", font_pt=18.8, highlight_core=True)}
-      {speech_bubble("so I move to see more.", "kit", 11.45, 1.54, max_w_in=4.55, tail="down-center", tail_x_in=12.10, font_pt=19.8, highlight_core=True)}
-      {speech_bubble("Good thing\nwe moved.", "pip", 9.30, 2.68, max_w_in=2.25, tail="down-center", tail_x_in=10.15, font_pt=18.2)}
+      {speech_bubble("Same place—one view from here isn’t the whole,", "kit", 9.25, 0.64, max_w_in=7.20, tail="none", font_pt=18.8, highlight_core=True)}
+      {speech_bubble("so I move to see more.", "kit", 10.75, 1.66, max_w_in=4.60, tail="down-center", tail_x_in=11.35, font_pt=19.8, highlight_core=True)}
+      {speech_bubble("Good thing\nwe moved.", "pip", 9.12, 3.74, max_w_in=1.90, tail="down-center", tail_x_in=10.05, font_pt=17.0)}
     </div>"""
     spreads.append(("sp13", sp13))
 
@@ -545,7 +543,7 @@ def build_spreads() -> list[tuple[str, str]]:
       <img class="bg-full" src="{img_uri('sp14_eave_balloon_base.jpg')}" style="object-position: center 50%;"/>
       {balloon_overlay(x_center_in=6.55, y_top_in=0.48, height_in=1.38, assert_kit_cutoff=True)}
       {speech_bubble("Oh—look! A balloon!", "pip", 0.95, 2.65, max_w_in=4.15, tail="down-center", tail_x_in=2.75, font_pt=20.8)}
-      {speech_bubble("Where?! I just see the roof!", "kit", 10.45, 1.38, max_w_in=5.05, tail="down-center", tail_x_in=12.10, font_pt=20.0)}
+      {speech_bubble("Where?! I just see the roof!", "kit", 10.25, 1.62, max_w_in=5.05, tail="down-center", tail_x_in=11.95, font_pt=20.0)}
     </div>"""
     spreads.append(("sp14", sp14))
 
@@ -553,9 +551,9 @@ def build_spreads() -> list[tuple[str, str]]:
     sp15 = f"""
     <div class="spread-canvas" style="background:#EDF3F5;">
       <img class="bg-full" src="{img_uri('sp15_panleft_finale_base.jpg')}" style="object-position: center 50%;"/>
-      {balloon_overlay(x_center_in=3.25, y_top_in=0.45, height_in=1.28, assert_kit_cutoff=False)}
-      {speech_bubble("New view?", "pip", 2.95, 2.55, max_w_in=2.55, tail="down-right", font_pt=20.5)}
-      {speech_bubble("Oh! From *here*,\nI see it too!", "kit", 5.05, 3.45, max_w_in=2.95, tail="down-center", tail_x_in=6.75, font_pt=20.0)}
+      {balloon_overlay(x_center_in=7.20, y_top_in=0.62, height_in=1.32, assert_kit_cutoff=False)}
+      {speech_bubble("New view?", "pip", 2.95, 2.38, max_w_in=2.45, tail="down-center", tail_x_in=4.15, font_pt=20.2)}
+      {speech_bubble("Oh! From *here*,\nI see it too!", "kit", 5.25, 3.36, max_w_in=2.95, tail="down-center", tail_x_in=6.45, font_pt=19.8)}
       <div class="whisper-cap" style="right:1.25in; top:1.15in; text-align:right; font-size:18.5pt; color:#3B3630;">Same sky. Better view.</div>
     </div>"""
     spreads.append(("sp15", sp15))
