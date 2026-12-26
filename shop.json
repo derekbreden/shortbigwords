@@ -10,15 +10,23 @@
   "skus": {
     "book-1": {
       "title": "Book 1: It's Getting Dark (32pp 8.5x8.5 Hardcover Casewrap)",
-      "in_stock": false,
+      "in_stock": true,
       "payment_link": "https://buy.stripe.com/00wdRa5Zw09A3KsfRCbV600",
+      "cta": "Buy Hardcover — $28",
+      "retail_price": 28.00,
+      "customer_ship": 6.00
+    },
+    "book-2": {
+      "title": "Book 2: From Here (32pp 8.5x8.5 Hardcover Casewrap)",
+      "in_stock": true,
+      "payment_link": "https://buy.stripe.com/14A8wQ3RobSi5SAbBmbV604",
       "cta": "Buy Hardcover — $28",
       "retail_price": 28.00,
       "customer_ship": 6.00
     },
     "making-of": {
       "title": "Book 1: How It Was Made (40pp 8.5x8.5 Hardcover Casewrap)",
-      "in_stock": false,
+      "in_stock": true,
       "payment_link": "https://buy.stripe.com/14A8wQ4VsbSi0yg6h2bV601",
       "cta": "Buy Hardcover — $28",
       "retail_price": 28.00,
@@ -26,7 +34,7 @@
     },
     "pair": {
       "title": "Book 1 + How It Was Made (Matched Pair, 72pp)",
-      "in_stock": false,
+      "in_stock": true,
       "payment_link": "https://buy.stripe.com/28E4gA5Zw8G6a8QeNybV602",
       "cta": "Buy Matched Pair — $48",
       "retail_price": 48.00,

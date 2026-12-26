@@ -1,6 +1,6 @@
 // Generated from shop.json by craft-shop sync. Do not edit by hand.
 // Edit shop.json and re-run `craft-shop sync shop.json` to flip stock or links.
-// craft-shop-stamp: a33ee6b2e4207749
+// craft-shop-stamp: 12798373595f10f5
 const SHOP_CONFIG = {
   "ctaClass": "btn btn-buy btn-full",
   "statusPill": "In Stock",
@@ -10,17 +10,22 @@ const SHOP_CONFIG = {
 
 const SHOP_CATALOG = {
   "book-1": {
-    "inStock": false,
+    "inStock": true,
     "paymentLink": "https://buy.stripe.com/00wdRa5Zw09A3KsfRCbV600",
     "cta": "Buy Hardcover — $28"
   },
+  "book-2": {
+    "inStock": true,
+    "paymentLink": "https://buy.stripe.com/14A8wQ3RobSi5SAbBmbV604",
+    "cta": "Buy Hardcover — $28"
+  },
   "making-of": {
-    "inStock": false,
+    "inStock": true,
     "paymentLink": "https://buy.stripe.com/14A8wQ4VsbSi0yg6h2bV601",
     "cta": "Buy Hardcover — $28"
   },
   "pair": {
-    "inStock": false,
+    "inStock": true,
     "paymentLink": "https://buy.stripe.com/28E4gA5Zw8G6a8QeNybV602",
     "cta": "Buy Matched Pair — $48"
   }
